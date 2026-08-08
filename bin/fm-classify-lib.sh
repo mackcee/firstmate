@@ -9,7 +9,9 @@
 #
 # Most functions are pure, side-effect-free reads of status files: each takes
 # what it needs as arguments and touches no globals beyond the optional
-# FM_CAPTAIN_RE override. Consumers layer their own dedup/marker state on top (the
+# FM_CAPTAIN_RE override and the private _FM_NOTE_* scratch the two line parsers
+# hand between themselves (see the decision key grammar below).
+# Consumers layer their own dedup/marker state on top (the
 # daemon keeps its escalation-digest seen-markers; the watcher keeps its .seen-*
 # signatures).
 #
@@ -160,13 +162,30 @@ status_is_paused_or_captain_held() {  # <status-line>
 # rule 6), so closure never depends on a busy worker's discipline.
 #
 # Decision key grammar (backward-compatible with the existing "<verb>: <note>"
-# format): an OPTIONAL "[key=<slug>]" token sits between the verb and the colon,
+# format): an OPTIONAL "[key=<slug>]" token names the decision, and it is
+# accepted in EITHER position writers actually use - between the verb and the
+# colon, or leading the note immediately after the colon:
 #   needs-decision [key=api-shape]: <summary>
 #   resolved       [key=api-shape]: <how it was decided>
-# A line with no token uses the key "default", preserving the historical
-# one-open-decision-per-task behavior (a bare "resolved:" closes "default").
-# The three parsers are pure reads of a single line; the verb parser strips any
-# key token before the colon so the leading word is recovered cleanly.
+#   resolved: [key=api-shape] <how it was decided>
+# The two positions mean the same decision. Accepting both is deliberate rather
+# than lenient: these lines are appended by workers and read much later, so a
+# position this parser rejected would have nowhere to complain from, while
+# reading it as the unrelated "default" key discards a real closure and strands
+# the named decision open forever - and a decision surface that accumulates
+# entries nothing can ever clear is one a reader learns to skim.
+# The post-colon position is bounded so ordinary prose cannot be taken for a
+# key: it is honored ONLY when the pre-colon position carries no token at all,
+# ONLY when the token is the first thing in the note, and ONLY when it is well
+# formed. Any other note, including one that merely opens with a bracket, keeps
+# the historical "default" key rather than being reinterpreted or dropped.
+# A line with no token in either position uses the key "default", preserving the
+# historical one-open-decision-per-task behavior (a bare "resolved:" closes
+# "default", and only "default").
+# The three parsers are pure reads of a single line and split it between them
+# symmetrically: the verb parser strips a key token before the colon, and the
+# note parser strips one leading the note after it, so whichever position a
+# writer chose, both the verb and the note come back clean.
 status_line_verb() {  # <status-line> -> leading verb word
   local v=${1%%:*}
   v=${v%%\[key=*}
@@ -174,11 +193,44 @@ status_line_verb() {  # <status-line> -> leading verb word
   v=${v%"${v##*[![:space:]]}"}
   printf '%s' "$v"
 }
-status_line_note() {  # <status-line> -> text after the first colon, trimmed
+# 0 when <slug> is a well-formed decision key. The ONE statement of the slug's
+# shape; both token positions validate through it rather than re-spelling it.
+_fm_decision_key_valid() {  # <slug>
   case "$1" in
-    *:*) local n=${1#*:}; printf '%s' "${n#"${n%%[![:space:]]*}"}" ;;
-    *) printf '%s' "$1" ;;
+    ''|*[!A-Za-z0-9._-]*) return 1 ;;
   esac
+  return 0
+}
+# Split an optional leading "[key=<slug>]" token off a note. Sets _FM_NOTE_KEY to
+# the slug (empty when the note carries no well-formed leading token) and
+# _FM_NOTE_REST to the note with that token and any following whitespace removed.
+# Those two names are private scratch shared by the parsers below, not part of
+# this library's read-only surface; each caller reads them immediately. Passing
+# them back this way (rather than printing) keeps the whole split to parameter
+# expansion, so folding a line costs no extra subshell, and it keeps the
+# post-colon token's bounds stated exactly once for both parsers.
+_fm_split_leading_key() {  # <note-text>
+  local n=$1 k
+  _FM_NOTE_KEY=''
+  n=${n#"${n%%[![:space:]]*}"}
+  _FM_NOTE_REST=$n
+  case "$n" in \[key=*\]*) ;; *) return 0 ;; esac
+  k=${n#\[key=}
+  k=${k%%\]*}
+  _fm_decision_key_valid "$k" || return 0
+  _FM_NOTE_KEY=$k
+  n=${n#*\]}
+  _FM_NOTE_REST=${n#"${n%%[![:space:]]*}"}
+}
+status_line_note() {  # <status-line> -> text after the first colon, trimmed,
+                      # minus a key token leading it
+  local n
+  case "$1" in
+    *:*) n=${1#*:} ;;
+    *) n=$1 ;;
+  esac
+  _fm_split_leading_key "$n"
+  printf '%s' "$_FM_NOTE_REST"
 }
 _fm_decision_key() {  # <status-line> -> key slug, or "default" when no token
   local prefix=${1%%:*} k
@@ -186,13 +238,14 @@ _fm_decision_key() {  # <status-line> -> key slug, or "default" when no token
     *\[key=*\]*)
       k=${prefix#*\[key=}
       k=${k%%\]*}
-      case "$k" in
-        ''|*[!A-Za-z0-9._-]*) return 1 ;;
-        *) printf '%s' "$k" ;;
-      esac
+      _fm_decision_key_valid "$k" || return 1
+      printf '%s' "$k"
+      return 0
       ;;
-    *) printf 'default' ;;
   esac
+  case "$1" in *:*) ;; *) printf 'default'; return 0 ;; esac
+  _fm_split_leading_key "${1#*:}"
+  if [ -n "$_FM_NOTE_KEY" ]; then printf '%s' "$_FM_NOTE_KEY"; else printf 'default'; fi
 }
 # Drop the record for <key> from a newline-terminated "<key>\t<verb>\t<note>" set.
 # Portable (no associative arrays) so the fold runs on bash 3.2 as well as 4+.
@@ -384,7 +437,7 @@ _fm_open_decisions_cursor_path() {  # <status-file>
   printf '%s/.%s.open-decisions-cursor' "$dir" "${base%.status}"
 }
 
-FM_OPEN_DECISIONS_FOLD_VERSION=2
+FM_OPEN_DECISIONS_FOLD_VERSION=3
 
 # Portable device:inode identity for the rotation/recreation check below.
 _fm_open_decisions_file_ident() {  # <file> -> "dev:inode", empty on I/O failure

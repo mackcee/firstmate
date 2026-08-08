@@ -54,6 +54,121 @@ test_explicit_resolution_closes_it() {
   pass "an explicit resolved [key=X] closes the keyed decision"
 }
 
+# The decision key token is accepted both between the verb and the colon and
+# leading the note after it, because both forms are what writers actually append.
+# These cases pin the second position end to end through the real drain: the same
+# mixed pairing that stranded two live decisions (opened before the colon, closed
+# after it), the opening verb in that position, and the two bounds that keep the
+# tolerance from becoming a way to close the wrong decision.
+test_post_colon_key_closes_the_decision_it_names() {
+  local dir state out
+  dir=$(make_case post-colon-close)
+  state="$dir/state"
+  out="$dir/drain.out"
+  # The exact shape observed on a live task: both decisions opened with the token
+  # before the colon, both closed with it after the colon.
+  printf 'needs-decision [key=rank-transition]: pick option A or B\n' > "$state/task10.status"
+  {
+    printf 'needs-decision [key=review-gate]: five review findings need a call\n'
+    printf 'working: drafting the decision records\n'
+    printf 'resolved: [key=rank-transition] decided in decision-rank-transition.md\n'
+    printf 'resolved: [key=review-gate] decided in decision-review-gate.md\n'
+  } >> "$state/task10.status"
+
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" || fail "drain failed on post-colon resolutions"
+
+  if grep -F 'OPEN DECISIONS' "$out" >/dev/null; then
+    fail "post-colon resolutions did not close the decisions they name: $(cat "$out")"
+  fi
+  pass "a resolution carrying its key after the colon closes the decision it names"
+}
+
+test_post_colon_key_opens_the_decision_it_names() {
+  local dir state out
+  dir=$(make_case post-colon-open)
+  state="$dir/state"
+  out="$dir/drain.out"
+  printf 'needs-decision: [key=api-shape] pick REST or RPC\n' > "$state/task11.status"
+
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" || fail "drain failed on a post-colon opening line"
+
+  grep -F 'task11 [key=api-shape] needs-decision: pick REST or RPC' "$out" >/dev/null \
+    || fail "a post-colon opening key did not open under its own key with a clean note: $(cat "$out")"
+
+  # It closes from either position, and only for its own key.
+  printf 'resolved [key=api-shape]: went with REST\n' >> "$state/task11.status"
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" || fail "drain failed after resolving a post-colon-opened decision"
+  if grep -F 'OPEN DECISIONS' "$out" >/dev/null; then
+    fail "a decision opened after the colon was not closed by its own key: $(cat "$out")"
+  fi
+  pass "an opening line carrying its key after the colon opens that decision, not the default one"
+}
+
+test_a_line_naming_another_key_never_closes_a_decision() {
+  local dir state out
+  dir=$(make_case post-colon-wrong-key)
+  state="$dir/state"
+  out="$dir/drain.out"
+  # An unkeyed decision holds the "default" key while a keyed one is also open.
+  # The resolution names a THIRD key, so it must close neither - reading its key
+  # token as absent would silently clear the unkeyed decision instead.
+  printf 'needs-decision: unkeyed thing still to decide\n' > "$state/task12.status"
+  printf 'needs-decision [key=api-shape]: pick REST or RPC\n' >> "$state/task12.status"
+  printf 'resolved: [key=some-other-thing] closed a different decision\n' >> "$state/task12.status"
+
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" || fail "drain failed on a resolution naming another key"
+
+  grep -F 'task12' "$out" | grep -F 'unkeyed thing still to decide' >/dev/null \
+    || fail "a resolution naming another key cleared the unkeyed decision: $(cat "$out")"
+  grep -F 'task12' "$out" | grep -F '[key=api-shape]' >/dev/null \
+    || fail "a resolution naming another key cleared the api-shape decision: $(cat "$out")"
+  pass "a resolution naming one key never closes a decision opened under another"
+}
+
+test_bare_resolution_still_closes_only_the_default_key() {
+  local dir state out
+  dir=$(make_case bare-resolution-default-only)
+  state="$dir/state"
+  out="$dir/drain.out"
+  # Two decisions: one unkeyed (the "default" key) and one keyed after the colon.
+  # A bare resolution closes the unkeyed one and must leave the named one open.
+  printf 'needs-decision: unkeyed thing still to decide\n' > "$state/task13.status"
+  printf 'needs-decision: [key=api-shape] pick REST or RPC\n' >> "$state/task13.status"
+  printf 'resolved: the unkeyed one cleared on its own\n' >> "$state/task13.status"
+
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" || fail "drain failed on a bare resolution"
+
+  grep -F 'task13 [key=api-shape] needs-decision: pick REST or RPC' "$out" >/dev/null \
+    || fail "a bare resolution closed a decision that names a key: $(cat "$out")"
+  if grep -F 'unkeyed thing still to decide' "$out" >/dev/null; then
+    fail "a bare resolution did not close the unkeyed default decision: $(cat "$out")"
+  fi
+  pass "a bare resolution still closes only the default key"
+}
+
+test_note_prose_is_not_read_as_a_key() {
+  local dir state out
+  dir=$(make_case note-prose-not-a-key)
+  state="$dir/state"
+  out="$dir/drain.out"
+  # Only a well-formed token leading the note names a key. A malformed one is
+  # ordinary prose, so the line keeps the historical default key and is never
+  # dropped as unparseable - losing an escalation would be the worse failure.
+  printf 'needs-decision: [key=not a slug] pick REST or RPC\n' > "$state/task14.status"
+
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" || fail "drain failed on a bracketed note"
+
+  grep -F 'task14 needs-decision: [key=not a slug] pick REST or RPC' "$out" >/dev/null \
+    || fail "a malformed bracketed note was not kept whole under the default key: $(cat "$out")"
+
+  printf 'resolved: it was decided\n' >> "$state/task14.status"
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" || fail "drain failed resolving a bracketed-note decision"
+  if grep -F 'OPEN DECISIONS' "$out" >/dev/null; then
+    fail "a decision opened by a bracketed note could not be closed bare: $(cat "$out")"
+  fi
+  pass "note prose that is not a well-formed key token keeps the default key instead of being reinterpreted"
+}
+
 test_reserved_key_namespace_is_owned_by_its_library() {
   local dir state out
   dir=$(make_case reserved-key)
@@ -218,6 +333,11 @@ test_over_long_decision_note_is_capped_with_a_marker() {
 test_buried_decision_still_surfaces
 test_over_long_decision_note_is_capped_with_a_marker
 test_explicit_resolution_closes_it
+test_post_colon_key_closes_the_decision_it_names
+test_post_colon_key_opens_the_decision_it_names
+test_a_line_naming_another_key_never_closes_a_decision
+test_bare_resolution_still_closes_only_the_default_key
+test_note_prose_is_not_read_as_a_key
 test_later_unrelated_terminal_line_does_not_close_it
 test_reserved_key_namespace_is_owned_by_its_library
 test_no_open_decisions_prints_nothing

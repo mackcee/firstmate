@@ -311,8 +311,54 @@ test_previous_fold_cache_is_refolded_under_current_semantics() {
   pass "an old fold cache is rebuilt once before same-version incremental reads resume"
 }
 
+# A cursor persisted by an EARLIER fold version already consumed every byte of
+# the status file, so without an invalidation signal the corrected fold would
+# never re-read the lines it now reads differently and the stale open set would
+# outlive the fix on exactly the tasks that hit the bug. This pins the version
+# stamp as that signal: an existing task carrying a superseded cursor clears on
+# its next drain with no one editing the status file or deleting the cursor.
+test_superseded_fold_version_cursor_does_not_mask_the_current_grammar() {
+  local dir state status cursor out probe status_bytes ident
+  dir=$(make_case cursor-superseded-version)
+  state="$dir/state"
+  status="$state/task7.status"
+  cursor="$state/.task7.open-decisions-cursor"
+  out="$dir/drain.out"
+  probe="$dir/probe.tsv"
+
+  printf 'needs-decision [key=api-shape]: pick REST or RPC\n' > "$status"
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" \
+    || fail "bootstrap drain before the superseded-cursor case failed"
+  ident=$(sed -n 's/^ident=//p' "$cursor")
+  [ -n "$ident" ] || fail "no cursor identity was persisted on the bootstrap drain"
+
+  # Close it in the position a superseded fold could not read, then hand-write
+  # the cursor that fold would have left behind: every byte consumed, and the
+  # decision still recorded open.
+  printf 'resolved: [key=api-shape] went with REST\n' >> "$status"
+  status_bytes=$(LC_ALL=C wc -c < "$status" | tr -d '[:space:]')
+  {
+    printf 'version=2\n'
+    printf 'offset=%s\n' "$status_bytes"
+    printf 'ident=%s\n' "$ident"
+    printf 'api-shape\tneeds-decision\tpick REST or RPC\n'
+  } > "$cursor"
+  : > "$probe"
+
+  FM_STATE_OVERRIDE="$state" FM_OPEN_DECISIONS_READ_PROBE="$probe" "$DRAIN" > "$out" \
+    || fail "drain failed over a superseded-version cursor"
+  if grep -F 'OPEN DECISIONS' "$out" >/dev/null; then
+    fail "a cursor from a superseded fold version kept the resolved decision open: $(cat "$out")"
+  fi
+  [ "$(last_probe_bytes "$probe" "$status")" = "$status_bytes" ] \
+    || fail "the superseded-version cursor was trusted instead of triggering a full re-fold"
+
+  pass "a cursor written by a superseded fold version is rebuilt rather than masking the current key grammar"
+}
+
 test_truncated_log_falls_back_to_a_full_refold_not_a_dropped_decision
 test_same_size_rewrite_is_detected_via_inode_identity
+test_superseded_fold_version_cursor_does_not_mask_the_current_grammar
 test_read_failure_never_silently_returns_empty
 test_cursor_cache_read_failure_refolds_authoritative_status
 test_previous_fold_cache_is_refolded_under_current_semantics
