@@ -256,7 +256,7 @@ test_ship_mode_is_explicit_not_registry() {
   brief="$home/data/brief-explicit-a5/brief.md"
   grep -qx "Delivery contract: mode=no-mistakes" "$brief" \
     || fail "registered direct-PR posture overrode the explicit --mode"
-  assert_grep "Firstmate will then instruct you to run /no-mistakes" "$brief" \
+  assert_grep "This task ships **no-mistakes**" "$brief" \
     "explicit no-mistakes brief did not render the pipeline definition of done"
 
   # An unregistered project is not a blocker either, because nothing is looked up.
@@ -352,6 +352,55 @@ test_no_mistakes_dod_wording() {
   assert_grep "firstmate's authority check" "$brief" \
     "no-mistakes DOD lost the apostrophe prose that the structural fix makes parse-safe"
   pass "fm-brief.sh: no-mistakes DOD keeps its apostrophe prose, now parse-safe"
+}
+
+# A finished no-mistakes commit must flow straight into validation. The old DOD
+# told the worker to append `done:` and stop for firstmate to send the trigger,
+# a pure relay that made firstmate's availability a hard dependency between the
+# commit and the pipeline, and finished work repeatedly idled there. Pin both halves: the
+# self-start instruction is present, the stop-and-wait instruction is gone, and
+# the authority contract that DOES need firstmate is untouched.
+test_no_mistakes_dod_starts_validation_without_a_firstmate_handoff() {
+  local home id brief
+  home="$TMP_ROOT/self-trigger-home"
+  mkdir -p "$home/data"
+  id="brief-selftrigger-c1"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode no-mistakes >/dev/null 2>&1 \
+    || fail "no-mistakes brief should scaffold"
+  brief="$home/data/$id/brief.md"
+
+  assert_grep "As soon as it is committed, invoke /no-mistakes immediately" "$brief" \
+    "no-mistakes DOD must tell the worker to start validation itself right after committing"
+  assert_no_grep "Firstmate will then instruct you to run /no-mistakes" "$brief" \
+    "no-mistakes DOD reintroduced the firstmate relay between the commit and the pipeline"
+  # shellcheck disable=SC2016  # single quotes are deliberate: the backticks must stay literal
+  assert_no_grep 'append `done: {summary}` to the status file and stop' "$brief" \
+    "no-mistakes DOD reintroduced the stop-and-wait handoff after the implementation commit"
+
+  # Only the idle gap goes away. Every gate that genuinely needs firstmate, and
+  # the single terminal report, must survive unchanged.
+  assert_grep "ask-user findings are never yours to answer: escalate to firstmate" "$brief" \
+    "no-mistakes DOD lost the ask-user escalation contract"
+  # shellcheck disable=SC2016  # single quotes are deliberate: the backticks must stay literal
+  assert_grep 'Avoid `--yes`' "$brief" \
+    "no-mistakes DOD lost the --yes prohibition"
+  # shellcheck disable=SC2016  # single quotes are deliberate: the backticks must stay literal
+  assert_grep 'append `done: PR {url} checks green` and stop' "$brief" \
+    "no-mistakes DOD lost its CI-green terminal report"
+
+  # The other two modes have no pipeline at all, so neither may pick up a
+  # self-start instruction from this change.
+  id="brief-selftrigger-c2"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode direct-PR >/dev/null 2>&1
+  assert_grep "Do NOT run /no-mistakes." "$home/data/$id/brief.md" \
+    "direct-PR brief lost its explicit no-pipeline instruction"
+  assert_no_grep "invoke /no-mistakes immediately" "$home/data/$id/brief.md" \
+    "direct-PR brief must not tell the worker to start the pipeline"
+  id="brief-selftrigger-c3"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode local-only >/dev/null 2>&1
+  assert_no_grep "invoke /no-mistakes immediately" "$home/data/$id/brief.md" \
+    "local-only brief must not tell the worker to start the pipeline"
+  pass "fm-brief.sh: no-mistakes DOD self-starts validation with the authority gates intact"
 }
 
 test_ship_project_memory_wording() {
@@ -719,6 +768,7 @@ test_ship_mode_is_explicit_not_registry
 test_delivery_flags_are_refused_where_they_do_not_apply
 test_faster_paths_use_configured_authority_without_stacked_review
 test_no_mistakes_dod_wording
+test_no_mistakes_dod_starts_validation_without_a_firstmate_handoff
 test_ship_project_memory_wording
 test_herdr_lab_contract_is_explicit_and_complete
 test_herdr_lab_contract_quotes_foreign_firstmate_path
