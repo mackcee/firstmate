@@ -43,7 +43,8 @@
 # That instruction names the no-mistakes skill and tells the worker to use its own
 # harness's invocation form, or natural language when unsure, instead of hardcoding one
 # harness's syntax: the per-harness form is owned solely by the harness-adapters skill,
-# and a claude-only "/no-mistakes" here would stall every non-claude crewmate.
+# and hardcoding claude's "/no-mistakes" here would stall every crewmate whose harness
+# rejects that form or has no verified skill-invocation form at all.
 # no-mistakes-prod-only is a registry policy, not a task mode; resolve it to one of
 # the three concrete modes at intake before calling this script.
 # The generated ship brief records the chosen mode as a fixed machine-readable
