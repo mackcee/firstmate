@@ -369,13 +369,28 @@ test_no_mistakes_dod_starts_validation_without_a_firstmate_handoff() {
     || fail "no-mistakes brief should scaffold"
   brief="$home/data/$id/brief.md"
 
-  assert_grep "As soon as it is committed, invoke /no-mistakes immediately" "$brief" \
+  # shellcheck disable=SC2016  # single quotes are deliberate: the backticks must stay literal
+  assert_grep 'start the validation pipeline yourself by invoking the `no-mistakes` skill' "$brief" \
     "no-mistakes DOD must tell the worker to start validation itself right after committing"
-  assert_no_grep "Firstmate will then instruct you to run /no-mistakes" "$brief" \
+  assert_no_grep "Firstmate will then instruct you to run" "$brief" \
     "no-mistakes DOD reintroduced the firstmate relay between the commit and the pipeline"
   # shellcheck disable=SC2016  # single quotes are deliberate: the backticks must stay literal
   assert_no_grep 'append `done: {summary}` to the status file and stop' "$brief" \
     "no-mistakes DOD reintroduced the stop-and-wait handoff after the implementation commit"
+  assert_grep "never stop after that commit to wait for firstmate" "$brief" \
+    "no-mistakes DOD must forbid waiting to be told, not reporting the commit"
+  # shellcheck disable=SC2016  # single quotes are deliberate: the backticks must stay literal
+  assert_no_grep 'do NOT append a `done:` line' "$brief" \
+    "no-mistakes DOD must not appear to forbid the terminal done: report it elsewhere mandates"
+
+  # The self-start instruction is operative, so it must be harness-neutral: it names
+  # the skill and defers the invocation form to the worker's own harness, because
+  # harness-adapters records that codex rejects the leading-slash form and that
+  # opencode, pi and pi-signed have no verified skill-invocation form at all.
+  assert_grep "your own harness's invocation form for a skill, or plain natural language if that form is uncertain" "$brief" \
+    "no-mistakes DOD lost the harness-neutral invocation clause"
+  assert_no_grep "/no-mistakes" "$brief" \
+    "no-mistakes brief hardcoded claude's leading-slash invocation form"
 
   # Only the idle gap goes away. Every gate that genuinely needs firstmate, and
   # the single terminal report, must survive unchanged.
@@ -391,14 +406,18 @@ test_no_mistakes_dod_starts_validation_without_a_firstmate_handoff() {
   # The other two modes have no pipeline at all, so neither may pick up a
   # self-start instruction from this change.
   id="brief-selftrigger-c2"
-  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode direct-PR >/dev/null 2>&1
-  assert_grep "Do NOT run /no-mistakes." "$home/data/$id/brief.md" \
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode direct-PR >/dev/null 2>&1 \
+    || fail "direct-PR brief should scaffold"
+  assert_present "$home/data/$id/brief.md" "direct-PR brief was not generated"
+  assert_grep "Do NOT run the no-mistakes validation pipeline, in any invocation form." "$home/data/$id/brief.md" \
     "direct-PR brief lost its explicit no-pipeline instruction"
-  assert_no_grep "invoke /no-mistakes immediately" "$home/data/$id/brief.md" \
+  assert_no_grep "start the validation pipeline yourself" "$home/data/$id/brief.md" \
     "direct-PR brief must not tell the worker to start the pipeline"
   id="brief-selftrigger-c3"
-  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode local-only >/dev/null 2>&1
-  assert_no_grep "invoke /no-mistakes immediately" "$home/data/$id/brief.md" \
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode local-only >/dev/null 2>&1 \
+    || fail "local-only brief should scaffold"
+  assert_present "$home/data/$id/brief.md" "local-only brief was not generated"
+  assert_no_grep "start the validation pipeline yourself" "$home/data/$id/brief.md" \
     "local-only brief must not tell the worker to start the pipeline"
   pass "fm-brief.sh: no-mistakes DOD self-starts validation with the authority gates intact"
 }
