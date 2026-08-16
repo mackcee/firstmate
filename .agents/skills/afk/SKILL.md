@@ -71,6 +71,12 @@ No `/back` is needed. The first genuine message is the return signal:
 Bias ambiguous cases toward exit: a present captain beats token savings, and
 a false exit is self-correcting (the captain re-runs `/afk`).
 
+The daemon can also end away mode by itself, without any message.
+Escalation delivery that stays stalled past `FM_AFK_AUTOEXIT_SECS` (default 900s) clears `state/.afk`, appends an `fm away-mode AUTO-EXIT` reason to `state/.subsuper-inject-wedged`, and shuts the daemon down, so ordinary per-wake supervision takes over.
+Batching only earns its silence while the digest can still reach firstmate; once delivery is proven stalled, firstmate's own watcher is strictly better because it needs no injectable pane.
+The daemon stops rather than idling, because a daemon that keeps draining and acknowledging durable wakes it can no longer surface would consume exactly the events the exit is meant to save.
+The buffered escalations and the daemon terminal record both survive, so run `bin/fm-afk-return.sh` when the surfaced record says away mode has ended: it closes out the terminal and presents that buffer, the same way it recovers from a daemon crash.
+
 ## Orthogonal to approval authority
 
 afk changes how aggressively firstmate surfaces things, **not who approves what**.
@@ -109,10 +115,15 @@ attempts one normal flush, which still requires an idle pane and an affirmativel
 The alarm is defense in depth rather than a substitute for keeping every genuinely idle supported composer injectable.
 If that submit cannot be confirmed, it raises a loud, rate-limited wedge alarm:
 an ERROR in the daemon log, a durable
-`state/.subsuper-inject-wedged` marker (surface it on the "while you were out"
-catch-up if present), a tmux status-line flash when applicable, and a configurable backend-independent active alert.
+`state/.subsuper-inject-wedged` marker, a tmux status-line flash when applicable, and a configurable backend-independent active alert.
 `docs/wedge-alarm.md` owns the alert channel setup, and `docs/verification/supervision.md` "Wedge-alarm channels" owns active evidence.
 So a guard false-positive becomes a visible stall, never an unbounded silent no-op.
+
+**The marker is read on every firstmate turn, not only on return.**
+`bin/fm-wake-drain.sh` runs at the top of every wake-handling and recovery turn, and the session-start digest runs it in turn; both print the record's bounded `AWAY-MODE DELIVERY` section through `bin/fm-afk-wedge-lib.sh`, and a lock-refused read-only session prints it directly because it never drains.
+Do not treat that section as a status line to note and move past: it lists escalations that reached nobody, so handle them on the turn that surfaces them.
+Reading it here rather than only on return is the boundary itself: the return path does not run while away mode stays active, so a return-only read let the one signal designed to break the silence share the exact failure mode it reports.
+Past `FM_AFK_AUTOEXIT_SECS` the same stall ends away mode outright; see "How to exit afk".
 
 ## Submit model
 
@@ -190,14 +201,10 @@ the operational prefix lets firstmate distinguish it from a real captain message
   `FM_COMPOSER_IDLE_RE` overrides the shared idle-placeholder regex, but a match alone never bypasses the classifier's shape-specific position and ANSI de-emphasis safety gates.
   `FM_BUSY_REGEX` overrides the rendered delivery guards plus Grok's isolated task-state fallback.
   A blank or otherwise unidentified input row carries no positive container proof and defers injection, so a modal dialog or a mid-redraw pane is never an injection target.
-- **Max-defer escape** - the daemon must never silently wedge. If anything stays
-  buffered past `FM_MAX_DEFER_SECS` (default 300s), the daemon attempts one
-  normal flush, which still requires an idle pane and an affirmatively empty composer. If that
-  cannot confirm a submit, it raises a loud, rate-limited wedge alarm: ERROR log,
-  durable `state/.subsuper-inject-wedged` marker, a tmux status-line flash when
-  applicable, and a backend-independent active alert. A
-  composer false-positive surfaces as a visible stall, never an unbounded silent
-  no-op.
+- **Max-defer escape** - the daemon must never silently wedge, the stall must be
+  readable without an injectable pane, and it must not persist as away mode
+  forever. See "Max-defer escape" under "Busy-guard and composer guard" above,
+  which owns all three.
 - **Verified type-once submit model** - the digest is typed once (`send-keys -l`
   on tmux, `pane send-text` on herdr), then submitted with Enter and verified.
   Enter is retried, Enter only and never a retype, until the backend submit
@@ -241,6 +248,10 @@ These properties must hold:
 - Nothing is lost after queue publication.
   The daemon leaves every presented wake durable until routing completes and post-handling acknowledgement succeeds, so interruption replays the same work to the daemon or its successor.
 - Wedge detection is bounded-latency, not lossy.
+- A delivery stall is never reported only through the channel that stalled.
+  The durable record is read from disk at the start of every firstmate turn, so it does not depend on an injectable pane or on away mode having ended.
+- Away mode is not permanent when its own delivery fails.
+  Sustained non-delivery falls back to ordinary supervision instead of keeping the batching, and records why.
 - Declared external waits are rechecked on a separate, bounded cadence rather than being mislabeled as wedges.
 - The catch-all scan backs up the keyword classifier.
 - The daemon preserves a single-instance portable lock, crash-loop backoff,

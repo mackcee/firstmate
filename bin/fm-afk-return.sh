@@ -170,7 +170,11 @@ return_reconcile() {
   append_evidence wake "$drained" "$evidence"
 
   if [ -s "$STATE/.subsuper-inject-wedged" ]; then
-    wedge=$(head -1 "$STATE/.subsuper-inject-wedged" 2>/dev/null || true)
+    # Every `fm away-mode` lede, not just the first: a stalled delivery that
+    # later ended away mode by itself writes its AUTO-EXIT reason after the
+    # original wedge line, and that reason is the part the captain needs.
+    wedge=$(grep '^fm away-mode ' "$STATE/.subsuper-inject-wedged" 2>/dev/null || true)
+    [ -n "$wedge" ] || wedge=$(head -1 "$STATE/.subsuper-inject-wedged" 2>/dev/null || true)
     append_evidence wedge "$wedge" "$evidence"
   fi
   if [ -s "$STATE/.subsuper-escalations" ]; then

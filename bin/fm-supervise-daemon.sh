@@ -52,6 +52,11 @@
 #     undelivered past FM_MAX_DEFER_SECS, the daemon retries a normal flush and
 #     writes state/.subsuper-inject-wedged and attempts a configurable active
 #     alert if submit still cannot be confirmed.
+#   - Delivery stalls are never invisible and never permanent. Every firstmate
+#     turn reads state/.subsuper-inject-wedged through bin/fm-afk-wedge-lib.sh,
+#     so the record surfaces without needing an injectable pane, and past
+#     FM_AFK_AUTOEXIT_SECS the same stall ends away mode outright and shuts the
+#     daemon down so ordinary per-wake supervision takes over.
 #   - Cheap heartbeat catch-all: every HEARTBEAT_SCAN_SECS the daemon greps all
 #     state/*.status for a captain-relevant line the per-wake classifier might
 #     have missed (e.g. a status verb outside CAPTAIN_RE) and escalates it.
@@ -105,6 +110,13 @@
 #                                   undelivered before one normal flush attempt;
 #                                   if that cannot confirm a submit, a wedge
 #                                   alarm fires (default 300; 0 disables)
+#          FM_AFK_AUTOEXIT_SECS     seconds of sustained undelivered escalation
+#                                   after which away mode exits automatically
+#                                   and the daemon shuts down, handing
+#                                   supervision back to firstmate's own watcher
+#                                   (default 900; 0 disables). Only reached on
+#                                   the max-defer path, so it never fires while
+#                                   delivery is working.
 #          FM_WEDGE_ALARM_CHANNEL   override config/wedge-alarm with a single
 #                                   active-alert directive for that wedge alarm
 #                                   (off|auto|osascript|herdr|command:<cmd>). An
@@ -198,6 +210,11 @@ HOUSEKEEPING_TICK_DEFAULT=15
 # the normal flush path and, if that cannot confirm a submit, raises a loud wedge
 # alarm. The escape hatch makes a guard false-positive visible instead of silent.
 MAX_DEFER_SECS_DEFAULT=300
+# Sustained non-delivery past this window is a reason to LEAVE away mode, not
+# just to alarm again: away-mode batching only earns its silence while the
+# digest can still reach firstmate. See afk_autoexit below.
+AFK_AUTOEXIT_SECS_DEFAULT=900
+AFK_AUTOEXIT_PENDING=0
 WEDGE_ALARM_TIMEOUT_SECS_DEFAULT=10
 WEDGE_ALARM_LAST_EPOCH=0
 WEDGE_ALARM_NOTIFIER_PID=
@@ -933,6 +950,30 @@ inject_wedge_alarm() {  # <state> <age-seconds>
   fi
 }
 
+# Sustained non-delivery ends away mode instead of alarming forever.
+# An alarm keeps the batching that is already proven undeliverable; falling back
+# to ordinary per-wake supervision is strictly better, because firstmate's own
+# watcher needs no injectable pane to reach it. Records the reason in the same
+# durable marker (the only artifact that outlives this daemon), clears the
+# away-mode flag, and asks the main loop to shut down - the daemon must not keep
+# draining and acknowledging durable wakes it can no longer surface.
+# The daemon terminal record is left for bin/fm-afk-return.sh / the launcher's
+# reconcile path, exactly as after a daemon crash.
+afk_autoexit() {  # <state> <undelivered-seconds> <threshold-seconds>
+  local state=$1 age=$2 threshold=$3 marker
+  marker="$state/.subsuper-inject-wedged"
+  {
+    printf 'fm away-mode AUTO-EXIT: escalation delivery stalled %ss (threshold %ss) as of %s\n' \
+      "$age" "$threshold" "$(date '+%Y-%m-%dT%H:%M:%S%z')"
+    printf 'Away mode is now OFF: its batching could not deliver anything, so ordinary per-wake supervision applies from here.\n'
+    printf 'Run bin/fm-afk-return.sh to present the escalations buffered above and clear the return catch-up.\n'
+  } 2>/dev/null >> "$marker" || true
+  log "ERROR: away-mode escalation undelivered ${age}s (threshold ${threshold}s); exiting away mode so ordinary supervision resumes"
+  wedge_alarm_notify "away mode exited automatically after ${age}s undelivered - see $marker" "$marker"
+  afk_exit "$state"
+  AFK_AUTOEXIT_PENDING=1
+}
+
 _oldest_line_age() {  # <buf> -> seconds since the oldest buffered item first arrived (sidecar epoch)
   local f=$1 since
   [ -s "$f" ] || { echo 999999; return; }
@@ -950,7 +991,8 @@ _oldest_line_age() {  # <buf> -> seconds since the oldest buffered item first ar
 #     ESCALATE_BATCH_SECS (or batching is disabled), inject one digest.
 #  1b) max-defer escape: if the buffer is STILL undelivered past MAX_DEFER_SECS,
 #     attempt one normal delivery; if it cannot confirm, raise the wedge alarm.
-#     Never silently defer forever.
+#     Never silently defer forever. Past AFK_AUTOEXIT_SECS the same failure ends
+#     away mode outright (afk_autoexit) rather than alarming into it again.
 #  2) stale recheck: for each pending stale marker past STALE_ESCALATE_SECS,
 #     re-peek the pane; still idle -> escalate (wedge); resumed -> clear marker.
 #  2b) pause re-surface: for each declared-pause marker past PAUSE_RESURFACE_SECS,
@@ -959,7 +1001,7 @@ _oldest_line_age() {  # <buf> -> seconds since the oldest buffered item first ar
 #  3) heartbeat scan: every HEARTBEAT_SCAN_SECS, grep state/*.status for a
 #     captain-relevant line the per-wake classifier missed and escalate it.
 housekeeping() {  # <state>
-  local state=$1 now due f key task win marker age last max_defer oldest pause_secs
+  local state=$1 now due f key task win marker age last max_defer autoexit oldest pause_secs
   now=$(_now)
   migrate_watcher_pause_markers "$state"
 
@@ -989,6 +1031,10 @@ housekeeping() {  # <state>
         rm -f "$state/.subsuper-inject-wedged"
       else
         inject_wedge_alarm "$state" "$oldest"
+        autoexit=${FM_AFK_AUTOEXIT_SECS:-$AFK_AUTOEXIT_SECS_DEFAULT}
+        if [ "$autoexit" -gt 0 ] && [ "$oldest" -ge "$autoexit" ]; then
+          afk_autoexit "$state" "$oldest" "$autoexit"
+        fi
       fi
     fi
   fi
@@ -1556,6 +1602,13 @@ fm_super_main() {
     if [ "$(_file_age "$STATE/.subsuper-last-housekeep")" -ge "${FM_HOUSEKEEPING_TICK:-$HOUSEKEEPING_TICK_DEFAULT}" ]; then
       _now > "$STATE/.subsuper-last-housekeep"
       housekeeping "$STATE"
+      # Away mode ended itself because delivery stayed stalled. Stop here rather
+      # than keep draining durable wakes that can no longer reach firstmate;
+      # cleanup preserves the buffer and the reason record for the catch-up.
+      if [ "$AFK_AUTOEXIT_PENDING" -eq 1 ]; then
+        log "away mode auto-exited; daemon shutting down so ordinary supervision resumes"
+        cleanup
+      fi
     fi
   done
 }

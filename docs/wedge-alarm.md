@@ -4,6 +4,7 @@ The away-mode sub-supervisor (`bin/fm-supervise-daemon.sh`) buffers escalations 
 When injection cannot confirm a submit past `FM_MAX_DEFER_SECS`, `inject_wedge_alarm` raises a loud, rate-limited alarm so the stall never stays invisible.
 The active alert is pane-independent because a tmux status-line flash has no cross-backend equivalent and cannot reach an unattended captain reliably.
 The durable marker and tmux flash remain as additional signals.
+The marker is also read back on every Firstmate turn, and a stall that persists past `FM_AFK_AUTOEXIT_SECS` ends away mode rather than alarming into it again; the [`afk`](../.agents/skills/afk/SKILL.md) skill owns both behaviors.
 
 ## Channels
 

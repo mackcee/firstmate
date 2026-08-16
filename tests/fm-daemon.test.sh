@@ -1235,6 +1235,97 @@ test_max_defer_afk_inactive_does_not_flush_or_alarm() {
   pass "max-defer does not flush or alarm while afk is inactive"
 }
 
+# Sustained non-delivery must END away mode, not alarm into it forever. Away-mode
+# batching only earns its silence while the digest can still reach firstmate;
+# once delivery is proven stalled, ordinary per-wake supervision is strictly
+# better, because it needs no injectable pane. The reason has to be durable, and
+# the buffer has to survive for the return catch-up.
+test_sustained_non_delivery_exits_afk_with_a_recorded_reason() {
+  local dir state fakebin sent alarms
+  dir=$(make_bordered_case autoexit-sustained)
+  state="$dir/state"; fakebin="$dir/fakebin"
+  sent="$dir/sent.log"; : > "$sent"
+  alarms="$dir/alarms.log"; : > "$alarms"
+  printf '╭─────╮\n│ >   │\n╰─────╯\n' > "$dir/composer"
+  touch "$dir/.swallow"
+  escalate_add "$state" "needs-decision: pick a migration order"
+  echo $(( $(date +%s) - 1200 )) > "$state/.subsuper-escalations.since"
+  afk_enter "$state"
+  AFK_AUTOEXIT_PENDING=0
+
+  PATH="$fakebin:$PATH" FM_FAKE_COMPOSER="$dir/composer" FM_FAKE_SENT="$sent" \
+    FM_FAKE_SWALLOW="$dir/.swallow" FM_FAKE_PERSIST_SWALLOW=1 FM_INJECT_CONFIRM_SLEEP=0.05 \
+    FM_WEDGE_ALARM_LOG="$alarms" FM_WEDGE_ALARM_CHANNEL=osascript \
+    FM_ESCALATE_BATCH_SECS=99999 FM_MAX_DEFER_SECS=60 FM_AFK_AUTOEXIT_SECS=600 \
+    housekeeping "$state"
+
+  [ ! -e "$state/.afk" ] || fail "sustained non-delivery did not exit away mode"
+  [ "$AFK_AUTOEXIT_PENDING" -eq 1 ] || fail "away-mode auto-exit did not ask the daemon to shut down"
+  grep -F 'fm away-mode AUTO-EXIT' "$state/.subsuper-inject-wedged" >/dev/null \
+    || fail "away-mode auto-exit recorded no durable reason"
+  grep -F 'threshold 600s' "$state/.subsuper-inject-wedged" >/dev/null \
+    || fail "the recorded auto-exit reason does not name the threshold it crossed"
+  grep -F 'fm away-mode inject WEDGED' "$state/.subsuper-inject-wedged" >/dev/null \
+    || fail "the auto-exit reason replaced the wedge evidence instead of extending it"
+  [ -s "$state/.subsuper-escalations" ] \
+    || fail "away-mode auto-exit dropped the undelivered escalations it was holding"
+  grep -F 'away mode exited automatically' "$alarms" >/dev/null \
+    || fail "away-mode auto-exit fired no active alert"
+  pass "sustained non-delivery exits away mode, records why, and preserves the undelivered buffer"
+}
+
+# The threshold is a real boundary: a stall past max-defer alarms, but away mode
+# survives until the longer auto-exit window is genuinely crossed.
+test_wedged_but_not_yet_sustained_keeps_afk_active() {
+  local dir state fakebin sent
+  dir=$(make_bordered_case autoexit-not-yet)
+  state="$dir/state"; fakebin="$dir/fakebin"
+  sent="$dir/sent.log"; : > "$sent"
+  printf '╭─────╮\n│ >   │\n╰─────╯\n' > "$dir/composer"
+  touch "$dir/.swallow"
+  escalate_add "$state" "needs-decision: pick a migration order"
+  echo $(( $(date +%s) - 120 )) > "$state/.subsuper-escalations.since"
+  afk_enter "$state"
+  AFK_AUTOEXIT_PENDING=0
+
+  PATH="$fakebin:$PATH" FM_FAKE_COMPOSER="$dir/composer" FM_FAKE_SENT="$sent" \
+    FM_FAKE_SWALLOW="$dir/.swallow" FM_FAKE_PERSIST_SWALLOW=1 FM_INJECT_CONFIRM_SLEEP=0.05 \
+    FM_ESCALATE_BATCH_SECS=99999 FM_MAX_DEFER_SECS=60 FM_AFK_AUTOEXIT_SECS=600 \
+    housekeeping "$state"
+
+  [ -e "$state/.afk" ] || fail "away mode exited before the sustained-non-delivery window elapsed"
+  [ "$AFK_AUTOEXIT_PENDING" -eq 0 ] || fail "the daemon was asked to shut down before the auto-exit window elapsed"
+  [ -s "$state/.subsuper-inject-wedged" ] || fail "a stall past max-defer raised no wedge alarm marker"
+  grep -F 'fm away-mode AUTO-EXIT' "$state/.subsuper-inject-wedged" >/dev/null \
+    && fail "an auto-exit reason was recorded before the window elapsed"
+  afk_exit "$state"
+  pass "a stall past max-defer alarms but keeps away mode until the auto-exit window elapses"
+}
+
+# The escape hatch has to be a real off switch, not a documented one.
+test_afk_autoexit_disabled_keeps_away_mode() {
+  local dir state fakebin sent
+  dir=$(make_bordered_case autoexit-disabled)
+  state="$dir/state"; fakebin="$dir/fakebin"
+  sent="$dir/sent.log"; : > "$sent"
+  printf '╭─────╮\n│ >   │\n╰─────╯\n' > "$dir/composer"
+  touch "$dir/.swallow"
+  escalate_add "$state" "needs-decision: pick a migration order"
+  echo $(( $(date +%s) - 99999 )) > "$state/.subsuper-escalations.since"
+  afk_enter "$state"
+  AFK_AUTOEXIT_PENDING=0
+
+  PATH="$fakebin:$PATH" FM_FAKE_COMPOSER="$dir/composer" FM_FAKE_SENT="$sent" \
+    FM_FAKE_SWALLOW="$dir/.swallow" FM_FAKE_PERSIST_SWALLOW=1 FM_INJECT_CONFIRM_SLEEP=0.05 \
+    FM_ESCALATE_BATCH_SECS=99999 FM_MAX_DEFER_SECS=60 FM_AFK_AUTOEXIT_SECS=0 \
+    housekeeping "$state"
+
+  [ -e "$state/.afk" ] || fail "FM_AFK_AUTOEXIT_SECS=0 still exited away mode"
+  [ "$AFK_AUTOEXIT_PENDING" -eq 0 ] || fail "FM_AFK_AUTOEXIT_SECS=0 still asked the daemon to shut down"
+  afk_exit "$state"
+  pass "FM_AFK_AUTOEXIT_SECS=0 disables the automatic away-mode exit"
+}
+
 # --- backend-independent active wedge alert ---------------------------------
 # These cover the 2026-07-10 overnight-incident fix: the max-defer wedge alarm's
 # ACTIVE alert channel must reach the captain even when the wedged pane and its
@@ -1896,6 +1987,9 @@ test_max_defer_pending_composer_alarms_without_typing
 test_normal_flush_clears_stale_wedge_marker
 test_below_max_defer_does_nothing
 test_max_defer_afk_inactive_does_not_flush_or_alarm
+test_sustained_non_delivery_exits_afk_with_a_recorded_reason
+test_wedged_but_not_yet_sustained_keeps_afk_active
+test_afk_autoexit_disabled_keeps_away_mode
 test_wedge_alarm_library_mode_defaults_to_discard
 test_wake_helpers_replace_inherited_notifier_override
 test_wedge_alarm_discard_seam_fires_nothing

@@ -755,6 +755,12 @@ EOF
   mkdir -p "$home/other-secondmate/state"
   fm_write_secondmate_meta "$home/state/sm-x.meta" "$home/other-secondmate" "firstmate:fm-sm-x" alpha
   append_wake "$home/state" signal sm-x "done: surfaced before refusal" || fail "seed wake failed"
+  # A read-only session never drains, so the drain's away-mode delivery-stall
+  # surfacing cannot reach it - and this is exactly the session with no other
+  # way to learn that away-mode escalations went undelivered. Printing the
+  # record mutates nothing, so it must still land here.
+  printf 'fm away-mode inject WEDGED: 29880s undelivered as of 2026-08-09T03:12:44+0000\n' \
+    > "$home/state/.subsuper-inject-wedged"
   git -C "$root" checkout -q -B fm/read-only-tangle
 
   sleep 300 &
@@ -773,6 +779,8 @@ EOF
   assert_contains "$out" "skipped (read-only session)" "wake-queue section did not report itself skipped"
   assert_contains "$out" "WATCHER DOWN - SUPERVISION IS OFF" "read-only guard did not surface watcher-liveness alarm"
   assert_contains "$out" "queued wakes pending - left untouched because this session lacks verified fleet-lock ownership" "read-only guard did not leave queued wakes untouched without verified lock ownership"
+  assert_contains "$out" "AWAY-MODE DELIVERY: fm away-mode inject WEDGED: 29880s undelivered" "read-only session did not surface the away-mode delivery stall it could not otherwise see"
+  [ -s "$home/state/.subsuper-inject-wedged" ] || fail "read-only session consumed the away-mode delivery-stall record"
   assert_contains "$out" "TANGLE: primary checkout on feature branch 'fm/read-only-tangle'" "read-only bootstrap did not surface the tangle diagnostic"
   assert_contains "$out" "read-only session must leave restore work" "read-only tangle diagnostic did not explain restore ownership"
   assert_contains "$out" "Stay read-only: do not arm" "read-only next step did not block direct watcher repair"

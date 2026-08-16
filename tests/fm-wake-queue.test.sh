@@ -13,6 +13,10 @@ set -u
 
 WATCH="$ROOT/bin/fm-watch.sh"
 DRAIN="$ROOT/bin/fm-wake-drain.sh"
+# The drain's away-mode delivery-stall section, sourced here so its bounding rule
+# can be exercised directly as well as through the drain.
+# shellcheck source=bin/fm-afk-wedge-lib.sh
+. "$ROOT/bin/fm-afk-wedge-lib.sh"
 
 TMP_ROOT=$(fm_test_tmproot fm-wake-tests)
 
@@ -792,9 +796,120 @@ test_historical_annotation_skips_announced_status() {
   pass "historical annotations replay nothing already announced and keep everything new"
 }
 
+# The away-mode delivery-stall record is the one signal that used to share the
+# failure mode it reports: only the away-mode RETURN path read it, and that path
+# does not run while away mode stays active, so an undeliverable escalation left
+# no reachable trace (2026-08-08 and 2026-08-09 on this fleet, 8.3h and 12h+).
+# The drain runs at the top of every wake-handling and recovery turn, so it must
+# surface the record with away mode STILL ACTIVE and with an empty queue.
+test_drain_surfaces_wedge_record_while_away_mode_is_active() {
+  local dir state out err
+  dir=$(make_case wedge-surfacing-active)
+  state="$dir/state"
+  out="$dir/drain.out"
+  err="$dir/drain.err"
+
+  : > "$state/.afk"
+  {
+    printf 'fm away-mode inject WEDGED: 29880s undelivered as of 2026-08-09T03:12:44+0000\n'
+    printf 'The supervisor pane could not accept an escalation. Buffered items:\n'
+    printf 'needs-decision: pick a migration order\n'
+  } > "$state/.subsuper-inject-wedged"
+
+  # Empty queue: the stall must still surface, because nothing else will.
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" 2> "$err" || fail "drain failed with an empty queue"
+  grep -F 'AWAY-MODE DELIVERY STALLED' "$out" >/dev/null \
+    || fail "an empty-queue drain did not surface the away-mode delivery stall"
+  grep -F 'AWAY-MODE DELIVERY: fm away-mode inject WEDGED: 29880s undelivered' "$out" >/dev/null \
+    || fail "the surfaced stall lost the record's own lede"
+  grep -F 'AWAY-MODE DELIVERY: needs-decision: pick a migration order' "$out" >/dev/null \
+    || fail "the surfaced stall lost the undelivered escalation it was holding"
+  grep -F 'away mode is still active' "$out" >/dev/null \
+    || fail "the surfaced stall did not say away mode is still active"
+
+  # Same record, this time alongside a queued wake: surfacing must not depend on
+  # which drain path runs.
+  append_wake "$state" signal scout.status "signal: $state/scout.status" \
+    || fail "wake append failed"
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" 2> "$err" || fail "drain failed with a queued wake"
+  grep -F 'AWAY-MODE DELIVERY STALLED' "$out" >/dev/null \
+    || fail "a drain carrying queued wakes did not surface the away-mode delivery stall"
+  grep -F 'signal: ' "$out" >/dev/null \
+    || fail "surfacing the stall displaced the raw wake record"
+
+  # No record, no section: the surfacing must stay silent on a healthy fleet.
+  rm -f "$state/.subsuper-inject-wedged"
+  ack_drain_err "$state" "$err" || fail "could not acknowledge the drain"
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" 2> "$err" || fail "drain failed with no stall record"
+  if grep -F 'AWAY-MODE DELIVERY' "$out" >/dev/null; then
+    fail "the drain announced an away-mode delivery stall with no record present"
+  fi
+  pass "the drain surfaces the away-mode delivery-stall record on every path while away mode is still active"
+}
+
+# After the stall ends away mode by itself, the same record must route firstmate
+# into the catch-up rather than leaving the buffered escalations orphaned.
+test_drain_routes_an_ended_away_mode_into_the_catch_up() {
+  local dir state out err
+  dir=$(make_case wedge-surfacing-ended)
+  state="$dir/state"
+  out="$dir/drain.out"
+  err="$dir/drain.err"
+
+  {
+    printf 'fm away-mode inject WEDGED: 960s undelivered as of 2026-08-09T03:12:44+0000\n'
+    printf 'fm away-mode AUTO-EXIT: escalation delivery stalled 960s (threshold 900s) as of 2026-08-09T03:13:00+0000\n'
+  } > "$state/.subsuper-inject-wedged"
+
+  FM_STATE_OVERRIDE="$state" "$DRAIN" > "$out" 2> "$err" || fail "drain failed"
+  grep -F 'AWAY-MODE DELIVERY: fm away-mode AUTO-EXIT: escalation delivery stalled 960s' "$out" >/dev/null \
+    || fail "the surfaced stall lost the automatic away-mode exit reason"
+  grep -F 'bin/fm-afk-return.sh' "$out" >/dev/null \
+    || fail "an ended away mode was surfaced without its catch-up next step"
+  pass "the drain routes an automatically ended away mode into the return catch-up"
+}
+
+# The record carries the whole undelivered digest, and this section prints at the
+# top of every wake-handling turn, so it has to stay bounded - and the omission
+# has to be disclosed with the path that still holds the rest.
+test_wedge_surfacing_is_bounded_and_discloses_omissions() {
+  local dir state out i
+  dir=$(make_case wedge-surfacing-bounded)
+  state="$dir/state"
+  out="$dir/print.out"
+
+  : > "$state/.subsuper-inject-wedged"
+  i=1
+  while [ "$i" -le 40 ]; do
+    printf 'needs-decision: buffered item %s\n' "$i" >> "$state/.subsuper-inject-wedged"
+    i=$((i + 1))
+  done
+
+  FM_AFK_WEDGE_MAX_LINES=5 fm_afk_wedge_print "$state" > "$out" \
+    || fail "fm_afk_wedge_print failed"
+
+  [ "$(grep -c '^AWAY-MODE DELIVERY: needs-decision' "$out")" -eq 5 ] \
+    || fail "the surfaced stall did not honor its line bound"
+  grep -F '35 more line(s) omitted' "$out" >/dev/null \
+    || fail "the surfaced stall omitted lines without disclosing how many"
+  grep -F "$state/.subsuper-inject-wedged" "$out" >/dev/null \
+    || fail "the omission disclosure did not name the record that still holds the rest"
+
+  # A single pathological line must not defeat the bound either; the section
+  # reuses the digests' shared per-line cut rather than inventing a second one.
+  printf 'needs-decision: %s\n' "$(printf 'x%.0s' $(seq 1 4000))" > "$state/.subsuper-inject-wedged"
+  fm_afk_wedge_print "$state" > "$out" || fail "fm_afk_wedge_print failed on a long line"
+  grep -F '[truncated]' "$out" >/dev/null \
+    || fail "a 4000-character record line was surfaced without the shared truncation marker"
+  pass "the away-mode delivery-stall section stays bounded and names what it omitted"
+}
+
 test_self_held_lock_reclaims_instead_of_deadlocking
 test_self_announced_append_guards
 test_historical_annotation_skips_announced_status
+test_drain_surfaces_wedge_record_while_away_mode_is_active
+test_drain_routes_an_ended_away_mode_into_the_catch_up
+test_wedge_surfacing_is_bounded_and_discloses_omissions
 test_concurrent_append_and_drain
 test_signal_catchup_without_running_watcher
 test_stale_enqueue_before_suppressor
