@@ -1219,6 +1219,139 @@ EOF
   pass "captain outcomes are exact and exactly once across crash, reload, busy main, compaction, and an unrelated assistant response"
 }
 
+test_processing_observation_is_private_bounded_and_owner_scoped() {
+  local repo home out status
+  repo="$TMP_ROOT/observation-root"
+  home="$TMP_ROOT/observation-home"
+  mkdir -p "$home/state" "$home/config"
+  install_pi_branch_extension_fixture "$repo"
+  PLUGIN="$repo/.pi/extensions/fm-branch-supervision.ts" FM_HOME="$home" FM_ROOT_OVERRIDE="$ROOT" \
+    DRIVER_PRELUDE="$DRIVER_PRELUDE" node --input-type=module > "$TMP_ROOT/node-output" 2>&1 <<'EOF'
+const prelude = process.env.DRIVER_PRELUDE;
+await eval(`(async () => { ${prelude}; globalThis.__t = { fire, sentToMain, mainTools, outcomeScript, defaultSessionCtx, home }; })()`);
+const { fire, sentToMain, mainTools, outcomeScript, defaultSessionCtx: ctx, home } = globalThis.__t;
+import { chmodSync, existsSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+ctx.sessionManager.getSessionId = () => "fictional-main";
+const file = `${home}/state/.branch-observation.jsonl`;
+const consent = `${home}/config/supervision-observation.json`;
+const secret = "NEVER-RETAIN-FICTIONAL-CAPTAIN-OR-REASONING-OR-CREDENTIAL";
+const requests = () => sentToMain.filter((sent) => sent.message.customType === "fm-branch-process");
+const rows = () => readFileSync(file, "utf8").trim().split("\n").map(JSON.parse);
+const enable = (extra = {}) => {
+  writeFileSync(consent, JSON.stringify({ pid: process.pid, sessionId: "fictional-main", expiresAt: Date.now() + 60000, ...extra }), { mode: 0o600 });
+};
+let seq = 0;
+async function start() {
+  await fire("session_shutdown", {});
+  if (seq && Number(readFileSync(`${home}/state/.branch-outcomes-processed`, "utf8")) < seq) {
+    outcomeScript(["mark-processed", "--through", String(seq)]);
+  }
+  await fire("session_start", {}, ctx);
+  seq = Number(outcomeScript(["append", "--task", "probe", "--verdict", "captain", "--summary", secret]));
+  await fire("turn_end", {}, ctx);
+  await fire("agent_settled", {});
+}
+async function reset() {
+  await fire("session_shutdown", {});
+  rmSync(file, { force: true });
+  rmSync(consent, { force: true });
+}
+async function provider(payload) {
+  const before = JSON.stringify(payload);
+  const returned = await fire("before_provider_request", { payload }, ctx);
+  if (returned !== undefined || JSON.stringify(payload) !== before) throw new Error("observation altered provider input");
+}
+for (const kind of ["off", "wrong-session", "wrong-pid", "expired", "future", "public", "symlink"]) {
+  await reset();
+  if (kind !== "off") enable(kind === "wrong-session" ? { sessionId: "not-main" } :
+    kind === "wrong-pid" ? { pid: process.pid + 1 } : kind === "expired" ? { expiresAt: Date.now() - 1 } : kind === "future" ? { expiresAt: Date.now() + 700000 } : {});
+  if (kind === "public") chmodSync(consent, 0o644);
+  if (kind === "symlink") { rmSync(consent); symlinkSync(`${home}/state/.lock`, consent); }
+  await start();
+  await provider({ messages: [{ role: "user", content: requests().at(-1).message.content }] });
+  if (existsSync(file)) throw new Error(`${kind} created evidence`);
+}
+await reset(); enable(); await start();
+if (!existsSync(file) || (statSync(file).mode & 0o777) !== 0o600) throw new Error("observation did not create a private file");
+const content = requests().at(-1).message.content;
+await provider({ messages: [{ role: "user", content: secret }] });
+await provider({ input: [{ role: "user", content: [{ type: "input_text", text: content }] },
+  { type: "reasoning", encrypted_content: secret }], instructions: secret, credentials: secret,
+  tools: [{ type: "function", name: "fm_branch_processed", parameters: { secret } }, { function: { name: "bash" } }, { name: secret }] });
+await provider({ unexpected: secret });
+await fire("message_end", { message: { role: "assistant", stopReason: "toolUse", content: [
+  { type: "thinking", thinking: secret }, { type: "text", text: secret },
+  { type: "toolCall", name: "bash", arguments: { command: secret }, id: secret },
+  { type: "toolCall", name: secret, arguments: { secret } }] } }, ctx);
+await fire("tool_execution_end", { toolName: "bash", toolCallId: secret, args: { secret }, result: { secret }, isError: false }, ctx);
+const ack = mainTools.find((tool) => tool.name === "fm_branch_processed");
+const invalid = await ack.execute("bad", { through: seq + 100 }, undefined, undefined, {});
+if (!invalid.isError || rows().some((row) => row.event === "acknowledged")) throw new Error("invalid acknowledgement was counted");
+const result = await ack.execute("good", { through: seq }, undefined, undefined, {});
+if (result.isError) throw new Error("real owner acknowledgement failed");
+const evidence = rows();
+const inputs = evidence.filter((row) => row.event === "provider-input");
+if (inputs[0].instructionPresent !== false || inputs[1].instructionPresent !== true || inputs[2].instructionPresent !== null ||
+    !inputs[1].acknowledgementExposed || !inputs[1].actionToolExposed) throw new Error("provider seam metadata wrong");
+if (!evidence.some((row) => row.event === "acknowledged" && row.through === seq) || evidence.at(-1).reason !== "acknowledged") throw new Error("valid ack not observed");
+if (readFileSync(file, "utf8").includes(secret) || readFileSync(file, "utf8").includes(content)) throw new Error("private content escaped");
+const original = readFileSync(file, "utf8");
+await start(); await provider({ messages: [{ role: "user", content }] });
+if (readFileSync(file, "utf8") !== original) throw new Error("reload restarted or overwrote one-shot evidence");
+
+await reset(); enable(); await start();
+const beforeForeign = readFileSync(file, "utf8");
+await fire("before_provider_request", { payload: { messages: [] } }, { sessionManager: { getSessionId: () => "foreign" } });
+if (readFileSync(file, "utf8") !== beforeForeign) throw new Error("foreign session was observed");
+writeFileSync(`${home}/state/.lock`, "1\n");
+await provider({ messages: [] });
+if (readFileSync(file, "utf8") !== beforeForeign) throw new Error("lost owner wrote evidence");
+writeFileSync(`${home}/state/.lock`, `${process.pid}\n`);
+
+await reset(); enable(); await start();
+await fire("agent_settled", {}); await fire("agent_settled", {});
+if (rows().at(-1).reason !== "attempt-limit") throw new Error("attempt bound did not stop capture");
+const bounded = readFileSync(file, "utf8");
+await provider({ messages: [] });
+if (readFileSync(file, "utf8") !== bounded) throw new Error("capture continued after attempt limit");
+await reset(); enable(); await start();
+for (let i = 0; i < 20; i++) await provider({ messages: [] });
+if (rows().filter((row) => row.event === "provider-input").length !== 8 || rows().at(-1).reason !== "request-limit") throw new Error("request limit wrong");
+await reset(); enable(); await start();
+for (let i = 0; i < 200; i++) await fire("tool_execution_end", { toolName: "bash", isError: false }, ctx);
+if (rows().length !== 128 || statSync(file).size > 32768) throw new Error("record/byte bounds wrong");
+await reset(); enable(); await start();
+await fire("message_end", { message: { role: "assistant", stopReason: "toolUse",
+  content: Array.from({ length: 9000 }, () => ({ type: "toolCall", name: "bash", arguments: { secret } })) } }, ctx);
+if (rows().length !== 1 || statSync(file).size > 32768) throw new Error("oversized metadata record escaped the byte bound");
+await provider({ messages: [] });
+if (rows().length !== 1) throw new Error("byte-limited observation resumed");
+await reset(); enable(); await start();
+rmSync(consent);
+await provider({ messages: [] });
+if (rows().at(-1).reason !== "consent-removed") throw new Error("consent removal did not stop capture");
+await reset(); enable(); await start();
+// Advance the clock without touching real expiry timers or sleeping ten minutes.
+const now = Date.now;
+Date.now = () => now() + 600001;
+await provider({ messages: [] });
+Date.now = now;
+if (rows().at(-1).reason !== "expired") throw new Error("deadline did not stop capture");
+await reset(); enable({ expiresAt: Date.now() + 3000 }); await start();
+if (!existsSync(file)) throw new Error("idle expiry test did not arm before deadline");
+await new Promise((resolve) => setTimeout(resolve, 3100));
+if (rows().at(-1).reason !== "expired") throw new Error("idle timer did not expire without another event");
+await reset(); enable(); await start();
+await fire("session_shutdown", {});
+if (rows().at(-1).reason !== "session-shutdown") throw new Error("shutdown left capture open");
+process.exit(0);
+EOF
+  status=$?
+  out=$(cat "$TMP_ROOT/node-output")
+  expect_code 0 "$status" "metadata observation must be default-off, private, bounded, non-mutating and main-owned: $out"
+  pass "processing observation captures only metadata, expires, refuses foreign ownership and never alters input or acknowledgement"
+}
+
 test_captain_outcome_processing_turn_is_sequence_keyed_and_re_presented() {
   local repo home out status
   repo="$TMP_ROOT/processing-turn-root"
@@ -4792,6 +4925,7 @@ test_real_pi_picker_primitives_stay_bounded_and_searchable
 test_branch_dispatch_two_stage_filter_and_prefix_contract
 test_requested_healthy_outcome_and_unsolicited_routine_outcome_delivery
 test_captain_outcome_is_exactly_once_across_crash_reload_and_unrelated_response
+test_processing_observation_is_private_bounded_and_owner_scoped
 test_captain_outcome_processing_turn_is_sequence_keyed_and_re_presented
 test_new_captain_outcome_is_not_held_by_an_exhausted_request
 test_branch_dispatch_classifies_main_only_rows_and_writes_the_eligible_snapshot

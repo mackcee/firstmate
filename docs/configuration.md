@@ -86,6 +86,27 @@ Cancelling the model picker cancels the whole command and changes neither choice
 Cancelling only the effort picker keeps the standing effort choice and still applies the model pick made in the same run, and the command's one closing message reports both choices as they will actually take effect.
 Both choices are local to each Firstmate home and are not part of secondmate inherited configuration, the same as the Pi Calm preference; a secondmate home pins its own supervision model and effort with its own `/supervision-model`.
 
+## Pi processing observation (config/supervision-observation.json)
+
+The branch extension has an optional, default-off, one-shot metadata observation for diagnosing main's outcome-processing handoff, not repairing it.
+After separate approval to load the code and observe a natural incident, create this home-local, single-link, non-symlink, user-owned mode-`0600` JSON file with numeric `pid` equal to the active primary Pi process, `sessionId` equal to its exact current main session ID, and `expiresAt` an absolute epoch-millisecond deadline no more than ten minutes ahead.
+It is not inherited by secondmate homes, and absent, malformed, oversized (over 1024 bytes), expired, foreign-process/session, or insecure consent does nothing.
+The existing generation and fleet-lock ownership checks must also pass.
+The next processing presentation exclusively creates mode-`0600` `state/.branch-observation.jsonl`; an existing file prevents another observation, including after reload or restart.
+The normal home, state and config overrides apply, so never arm a test against a live home's directories.
+
+Records contain only sequence IDs, event kinds, request/settlement counts, fixed stop-reason categories, text-presence and tool-success booleans, recognized message-role counts, text-character counts, and whether the complete expected keyed instruction occurs in a user text block at Pi's `before_provider_request` boundary.
+OpenAI Responses `input` arrays and chat `messages` arrays are recognized; other payload shapes report unknown rather than absent, and later extensions can still rewrite what this hook observed before transport.
+Only `read`, `bash`, `edit`, `write`, `fm_branch_outcomes` and `fm_branch_processed` tool names are retained; all other names become a count, and tool exposure distinguishes the acknowledgement tool from `bash`/`edit`/`write` action-capable tools.
+Assistant `message_end`, `tool_execution_end`, and the existing successful acknowledgement path supply response/completion metadata; successful tool completion does not prove the intended action happened, and only the validated acknowledgement path records an acknowledged sequence.
+No prompt, history, task description, reasoning, tool argument/result, raw payload, header, authentication field, or arbitrary tool/stop string is retained.
+
+Observation stops on acknowledgement through the selected request, a changed sequence set, two settled main runs, eight provider requests, 128 records, 32 KiB, consent removal at the next event, session replacement/shutdown, loss of ownership, or the deadline, whichever comes first.
+These are observation limits, not additional supervision retries; no payload, action, cursor, lease, watcher or merge behavior changes, and observation failures simply stop recording.
+A process crash or size/ownership limit may leave no terminal record, so a partial file is not proof that the missing event never occurred.
+Remove consent to opt out, retain the evidence privately as needed, and remove the evidence file only after observation has stopped and another separately approved observation is intended; expiry does not delete evidence or restart capture.
+The isolated regression is `tests/fm-pi-branch-extension.test.sh`, with the installed-runtime hook guard in `tests/fm-pi-branch-live-e2e.test.sh`.
+
 ## Backlog backend (.tasks.toml / config/backlog-backend)
 
 The tracked `.tasks.toml` pins the default `tasks-axi` markdown backend to `data/backlog.md`, with `done_keep = 10` and an archive at `data/done-archive.md`.

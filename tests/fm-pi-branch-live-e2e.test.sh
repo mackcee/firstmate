@@ -1113,11 +1113,30 @@ if (!firstMain[0].messages.some((m) => m.role === "user" && textOf(m.content).in
 for (const request of firstMain.slice(1)) {
   if (!request.messages.some((m) => m.role === "user" && textOf(m.content).includes("[seq 1] probe: older action"))) throw new Error("custom request persisted but was absent at provider boundary");
 }
+const observationFile = `${home}/state/.branch-observation.jsonl`;
+if (existsSync(observationFile)) throw new Error("default-off observation wrote evidence");
+writeFileSync(`${home}/config/supervision-observation.json`, JSON.stringify({
+  pid: process.pid, sessionId: session.sessionManager.getSessionId(), expiresAt: Date.now() + 60000,
+}), { mode: 0o600 });
 await report(2);
 await waitFor(() => existsSync(`${home}/action`), "new outcome action WITHOUT captain input");
 await waitFor(() => readFileSync(`${home}/state/.branch-outcomes-processed`, "utf8").trim() === "2", "explicit post-action acknowledgement");
 await waitFor(() => !session.isStreaming, "acknowledged run ended");
 if (markerCalls !== 1) throw new Error(`duplicate action: ${markerCalls}`);
+const observationBytes = readFileSync(observationFile, "utf8");
+const observation = observationBytes.trim().split("\n").map(JSON.parse);
+const observedInputs = observation.filter((row) => row.event === "provider-input");
+if (observedInputs.length !== 2 || observedInputs.some((row) => !row.instructionPresent || !row.acknowledgementExposed)) {
+  throw new Error(`real Pi provider hook did not observe serialized processing inputs/tools: ${observationBytes}`);
+}
+if (!observation.some((row) => row.event === "assistant" && row.stop === "toolUse") ||
+    !observation.some((row) => row.event === "tool-completed" && row.tools.other === 1 && !row.isError) ||
+    !observation.some((row) => row.event === "acknowledged" && row.through === 2) || observation.at(-1).reason !== "acknowledged") {
+  throw new Error(`real Pi response/tool/ack hooks not observed: ${observationBytes}`);
+}
+if (["older action", "new marker action", "ordinary-input-canary", "marker recorded", "private_marker"].some((text) => observationBytes.includes(text))) {
+  throw new Error("metadata observation retained synthetic content or an unlisted tool name");
+}
 if (events.filter((event) => event.type === "prompt").length !== 1) throw new Error("the test smuggled in a captain prompt");
 const actionRequest = requests.filter((item) => !item.isBranch)[3];
 if (!actionRequest.messages.some((m) => textOf(m.content).includes("[seq 1]") && textOf(m.content).includes("[seq 2]"))) throw new Error("new request dropped old unprocessed action");
@@ -1134,6 +1153,7 @@ const passiveRequest = requests.filter((item) => !item.isBranch)[8];
 if (!passiveRequest.messages.some((m) => textOf(m.content).includes("[seq 3] probe: passive recovery canary"))) throw new Error("passive request absent at provider boundary");
 if (readFileSync(`${home}/state/.branch-outcomes-processed`, "utf8").trim() !== "3") throw new Error("passive recovery did not acknowledge explicitly");
 if (markerCalls !== 1) throw new Error("passive recovery duplicated the prior action");
+if (readFileSync(observationFile, "utf8") !== observationBytes) throw new Error("one-shot observation captured another outcome");
 session.dispose();
 console.log("PROCESSING_OK provider-visible=ordinary,custom,passive keyed-retries=2 new-action=1 processed=3");
 process.exit(0);
@@ -1144,3 +1164,4 @@ if [ "$status" -ne 0 ] || [ "$out" != "PROCESSING_OK provider-visible=ordinary,c
   fail "real-SDK processing handoff guard failed against pi-coding-agent $PI_VERSION: $out"
 fi
 pass "real Pi SDK $PI_VERSION exposes keyed requests to the provider, bounds ignored replies, and acts on a newer outcome without captain input"
+pass "real Pi SDK $PI_VERSION metadata observation sees provider input, response/tool completion and valid acknowledgement without retaining content or changing the handoff"

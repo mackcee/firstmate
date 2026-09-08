@@ -1400,6 +1400,34 @@ The probe checks the marker is performed once, the processed marker stays unchan
 This evidence covers the importable Pi SDK, not the separately bundled signed runtime or remote-provider model behavior.
 No other primary harness loads this Pi-only extension, and the shared store, actor leases, wake claims, runtime-backend adapters, and watcher lifecycle remain unchanged.
 
+### 2026-09-08 opt-in processing metadata observation
+
+Verified on Linux x86_64 with Node v25.3.0, installed Pi SDK 0.84.2 and temporary TypeScript 5.9.3.
+All observations used newly owned synthetic homes; no real-provider request, user credential, live capture, or running-session change was involved.
+The real-SDK guard intercepts the local fixture provider's transport, observes the serialized-input hook and actual assistant/tool events, and retains the existing exactly-once marker-before-acknowledgement proof.
+
+```sh
+FM_PI_BRANCH_LIVE_E2E=1 bin/fm-test-run.sh --jobs 1 \
+  tests/fm-pi-branch-extension.test.sh tests/fm-pi-branch-live-e2e.test.sh \
+  tests/fm-pi-primary-types.test.sh tests/fm-pi-watch-extension.test.sh \
+  tests/fm-branch-supervision.test.sh
+```
+
+Relevant output:
+
+```text
+ok - processing observation captures only metadata, expires, refuses foreign ownership and never alters input or acknowledgement
+ok - real Pi SDK 0.84.2 metadata observation sees provider input, response/tool completion and valid acknowledgement without retaining content or changing the handoff
+ok - tracked Pi extensions pass strict no-emit typecheck against Pi 0.84.2
+FM_TEST_SUMMARY total=5 failed=0 skipped_gate=1 duration_ms=100064
+```
+
+The sole skip is the existing stock-renderer comparison requiring Pi 0.84.4, not a diagnostic hook test.
+Portable cases cover default off, exact PID/session consent, private file mode, invalid/expired/symlink consent, redaction, payload non-mutation, unknown provider shapes, refused versus successful acknowledgement, record/byte/request/attempt limits, deadline and idle-timer expiry, revocation, lost ownership, and one-shot reload behavior.
+The real-runtime request uses the synthetic OpenAI chat provider; the Responses payload shape has portable coverage, not a live Codex transport claim.
+This observes this extension's provider-request boundary, not later extension rewrites, remote reception, intended-action semantics, or model reliability.
+Pi-signed's bundled runtime and other operating systems were not exercised; other primary harnesses do not load this Pi-only owner, and no backend-specific lifecycle code changed.
+
 ### 2026-09-02 historical post-construction provider-error fallback
 
 The focused extension suite, strict typecheck, and real-SDK guard were run against the npm `@earendil-works/pi-coding-agent` 0.84.4 package on macOS 26.5.0 arm64, Node v24.13.1, before fallback ownership moved from the branch extension to the watcher.

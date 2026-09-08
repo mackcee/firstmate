@@ -63,7 +63,7 @@
 // its deliberate limits.
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 // Pi exposes pi-ai to extensions as a first-class module in both its Node
@@ -627,6 +627,134 @@ export default function (pi: ExtensionAPI) {
   type ProcessingState = { sequences: string; through: number; triggered: number; pending: boolean; deferredContent?: string };
   let processing: ProcessingState | null = null;
   let processedInitializedGeneration = -1;
+
+  // One-shot, metadata-only observation. Configuration and limits are owned by
+  // docs/configuration.md. Never infer provider input from a persisted message.
+  // Only the already-authorized main generation can create/write this file;
+  // exclusive creation keeps reloads from silently restarting a capture.
+  const observationFile = join(state, ".branch-observation.jsonl");
+  const observationConsent = join(config, "supervision-observation.json");
+  const observedToolNames = new Set(["read", "bash", "edit", "write", "fm_branch_outcomes", "fm_branch_processed"]);
+  type Observation = {
+    fd: number; generation: number; sessionId: string; expiresAt: number;
+    content: string; sequences: string; through: number; requests: number;
+    attempts: number; bytes: number; records: number; timer: ReturnType<typeof setTimeout>;
+  };
+  let observation: Observation | null = null;
+  const mainSessionId = (): string => {
+    try { return (currentMainSession as { getSessionId?: () => string } | null)?.getSessionId?.() ?? ""; }
+    catch { return ""; }
+  };
+  function closeObservation(): void {
+    if (!observation) return;
+    clearTimeout(observation.timer);
+    try { closeSync(observation.fd); } catch { /* Observation never controls supervision. */ }
+    observation = null;
+  }
+  function observationIsOwned(): boolean {
+    return !!observation && observation.sessionId === mainSessionId() &&
+      generationOwnsLockSync(observation.generation);
+  }
+  function observe(record: Record<string, unknown>): void {
+    if (!observation) return;
+    if (!observationIsOwned()) { closeObservation(); return; }
+    try {
+      const line = `${JSON.stringify(record)}\n`;
+      const bytes = Buffer.byteLength(line);
+      if (++observation.records > 128 || observation.bytes + bytes > 32768) { closeObservation(); return; }
+      writeSync(observation.fd, line);
+      observation.bytes += bytes;
+    } catch { closeObservation(); }
+  }
+  function finishObservation(reason: string): void {
+    observe({ event: "end", reason });
+    closeObservation();
+  }
+  function observationActive(): boolean {
+    if (!observation) return false;
+    if (!observationIsOwned()) { closeObservation(); return false; }
+    if (Date.now() >= observation.expiresAt) { finishObservation("expired"); return false; }
+    if (!existsSync(observationConsent)) { finishObservation("consent-removed"); return false; }
+    return true;
+  }
+  function observePresentation(content: string, sequences: string, through: number): void {
+    if (observationActive()) {
+      if (observation?.sequences !== sequences) finishObservation("sequence-set-changed");
+      return;
+    }
+    if (!mainSessionId() || !generationOwnsLockSync(generation)) return;
+    let consentFd: number | undefined;
+    try {
+      consentFd = openSync(observationConsent, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      const info = fstatSync(consentFd);
+      if (!info.isFile() || info.nlink !== 1 || info.size > 1024 || (info.mode & 0o777) !== 0o600 ||
+          (process.getuid && info.uid !== process.getuid())) return;
+      const consent = JSON.parse(readFileSync(consentFd, "utf8"));
+      if (consent.pid !== process.pid || consent.sessionId !== mainSessionId() || !Number.isSafeInteger(consent.expiresAt) ||
+          consent.expiresAt <= Date.now() || consent.expiresAt > Date.now() + 600000) return;
+      const fd = openSync(observationFile, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+      observation = {
+        fd, generation, sessionId: consent.sessionId, expiresAt: consent.expiresAt,
+        content, sequences, through, requests: 0, attempts: 0, bytes: 0, records: 0,
+        timer: setTimeout(() => finishObservation("expired"), consent.expiresAt - Date.now()),
+      };
+      observation.timer.unref?.();
+      observe({ event: "begin", version: 1, sequences: sequences.split(",").map(Number), through });
+    } catch { /* Absent/invalid consent, existing evidence, or IO failure: do nothing. */ }
+    finally { if (consentFd !== undefined) { try { closeSync(consentFd); } catch { /* Observation only. */ } } }
+  }
+  function safeToolNames(names: unknown[]): { names: string[]; other: number } {
+    return { names: names.filter((name): name is string => typeof name === "string" && observedToolNames.has(name)),
+      other: names.filter((name) => typeof name !== "string" || !observedToolNames.has(name)).length };
+  }
+  pi.on?.("before_provider_request", (event, ctx) => {
+    if (!observationActive() || !observation || ctx.sessionManager.getSessionId() !== observation.sessionId) return;
+    if (observation.requests >= 8) { finishObservation("request-limit"); return; }
+    observation.requests += 1;
+    // Deliberately bounded to the documented OpenAI Responses/chat payload
+    // shapes. Unknown shapes are unknown, not evidence that input was absent.
+    const payload = event.payload as { input?: unknown; messages?: unknown; tools?: unknown } | null;
+    const input = payload && (Array.isArray(payload.input) ? payload.input : payload.messages);
+    const recognized = Array.isArray(input);
+    const roles = { user: 0, assistant: 0, system: 0, developer: 0, other: 0 };
+    let instructionPresent = false;
+    let textCharacters = 0;
+    if (recognized) for (const item of input) {
+      const role: unknown = item?.role;
+      if (role === "user" || role === "assistant" || role === "system" || role === "developer") roles[role] += 1;
+      else roles.other += 1;
+      const blocks = typeof item?.content === "string" ? [item.content] : Array.isArray(item?.content)
+        ? item.content.filter((block: { type?: string }) => ["text", "input_text", "output_text"].includes(block?.type ?? ""))
+            .map((block: { text?: unknown }) => block.text) : [];
+      for (const text of blocks) if (typeof text === "string") {
+        textCharacters += text.length;
+        if (role === "user" && text.includes(observation.content)) instructionPresent = true;
+      }
+    }
+    const tools = Array.isArray(payload?.tools) ? payload.tools : null;
+    const names = tools?.map((tool: { name?: unknown; function?: { name?: unknown } }) => tool?.name ?? tool?.function?.name) ?? [];
+    observe({ event: "provider-input", request: observation.requests, recognized,
+      instructionPresent: recognized ? instructionPresent : null, roles, textCharacters,
+      toolsRecognized: tools !== null, tools: safeToolNames(names),
+      acknowledgementExposed: tools ? names.includes("fm_branch_processed") : null,
+      actionToolExposed: tools ? names.some((name) => ["bash", "edit", "write"].includes(String(name))) : null });
+    // No return value and no payload mutation. Later extension rewrites remain
+    // outside this observation: this is the hook boundary, not a wire capture.
+  });
+  pi.on?.("message_end", (event, ctx) => {
+    if (!observationActive() || !observation || ctx.sessionManager.getSessionId() !== observation.sessionId ||
+        event.message.role !== "assistant") return;
+    const message = event.message;
+    const stops = ["stop", "length", "toolUse", "error", "aborted"];
+    observe({ event: "assistant", request: observation.requests,
+      stop: stops.includes(message.stopReason) ? message.stopReason : "other",
+      textPresent: message.content.some((part) => part.type === "text" && part.text.length > 0),
+      tools: safeToolNames(message.content.filter((part) => part.type === "toolCall").map((part) => part.name)) });
+  });
+  pi.on?.("tool_execution_end", (event, ctx) => {
+    if (!observationActive() || !observation || ctx.sessionManager.getSessionId() !== observation.sessionId) return;
+    observe({ event: "tool-completed", request: observation.requests, tools: safeToolNames([event.toolName]), isError: event.isError });
+  });
   // One revision for BOTH selections: a model or effort change invalidates an
   // in-flight branch build exactly the same way.
   let branchSelectionRevision = 0;
@@ -963,6 +1091,7 @@ export default function (pi: ExtensionAPI) {
     if (processing.triggered < PROCESSING_TRIGGERED_ATTEMPTS) {
       processing.triggered += 1;
       processing.pending = true;
+      observePresentation(content, sequences, through);
       pi.sendMessage(message, { triggerTurn: true, deliverAs: "followUp" });
     } else {
       // Do not reserve Pi's nextTurn queue here: it cannot be replaced, and
@@ -1490,6 +1619,7 @@ ${context.command}
       const message = { customType: PROCESSING_MESSAGE_TYPE, content: processing.deferredContent, display: false };
       processing.deferredContent = undefined;
       processing.pending = true;
+      observePresentation(message.content, processing.sequences, processing.through);
       return message;
     });
     if (deferred === null || promptGeneration !== generation || !currentMainSession) return;
@@ -1523,6 +1653,11 @@ ${context.command}
   // other than its acknowledgement - an unrelated reply, an empty reply, or a
   // reply that only paraphrased it - and is presented again.
   pi.on?.("agent_settled", async () => {
+    if (observationActive() && observation) {
+      observation.attempts += 1;
+      observe({ event: "settled", attempt: observation.attempts });
+      if (observation.attempts >= PROCESSING_TRIGGERED_ATTEMPTS) finishObservation("attempt-limit");
+    }
     mainStreaming = false;
     if (processing) processing.pending = false;
     const settledGeneration = generation;
@@ -1573,6 +1708,7 @@ ${context.command}
   // receives the dialog of the main session it is supervising from that
   // session's start.
   pi.on?.("session_start", async (_event, ctx) => {
+    finishObservation("session-replaced");
     rememberMainModel(ctx);
     currentMainSession = ctx?.sessionManager ?? null;
     // Every field this new generation depends on is set before the first
@@ -1627,6 +1763,7 @@ ${context.command}
     // Quiesce first, then release the grant for the generation that is
     // closing: setting shuttingDown before the await is what stops anything
     // new from being accepted while the release runs.
+    finishObservation("session-shutdown");
     const closingGeneration = generation;
     shuttingDown = true;
     generation += 1;
@@ -2112,6 +2249,10 @@ ${context.command}
             details: undefined,
             isError: true,
           };
+        }
+        if (observationActive() && observation) {
+          observe({ event: "acknowledged", through });
+          if (through >= observation.through) finishObservation("acknowledged");
         }
         const remaining = await readUnprocessedOutcomes(acknowledgedGeneration);
         if (remaining !== null && remaining.length === 0) processing = null;

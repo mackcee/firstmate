@@ -10,6 +10,7 @@ Supervision is default-on: once a Pi primary session owns this home's fleet lock
 Ordinary main-only rows remain on main even when eligible task-local rows share their queue, except that a decision-owned signal or stale trigger keeps its entire coalesced trigger batch on main.
 An unresolvable row makes the scan unsafe and returns the whole wake to main, and every watcher-failure alarm also stays on main.
 Captain-relevant branch outcomes persist as exact, sequence-keyed visible transcript entries and then open one sequence-keyed processing turn on main, which stays open until main acknowledges that sequence.
+Optional metadata-only diagnosis of that handoff is configured separately in [Pi processing observation](configuration.md#pi-processing-observation-configsupervision-observationjson); it does not change delivery or processing authority.
 The design source is the captain-approved forked-supervision architecture board, a captain-private fleet record (a self-contained HTML explainer with the measured cache and judgment evidence); this document records the shape it landed as, and the delivering PR cites the board artifact itself.
 
 The supervision branch itself is Pi-only by construction:
