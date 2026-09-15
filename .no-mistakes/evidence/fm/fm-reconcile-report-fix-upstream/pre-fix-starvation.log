@@ -1,0 +1,10 @@
+Real SDK probe against base b85e28b5f8aad91a553e33d461da9f238bbdac38 (expected failure).
+not ok - real-SDK processing handoff guard failed against pi-coding-agent 0.85.1: file:///home/mackc/.no-mistakes/worktrees/2fc2bf092b75/01M2J26HG2PY69F64A3R4F5S2R/[eval1]:97
+  throw new Error(`timeout ${label}; mainCalls=${mainCalls}, branchCalls=${branchCalls}, events=${JSON.stringify(events)}`);
+        ^
+
+Error: timeout new outcome action WITHOUT captain input; mainCalls=3, branchCalls=4, events=[{"type":"prompt","text":"ordinary-input-canary"},{"type":"assistant","content":[{"type":"text","text":"ordinary input received"}],"stop":"stop"},{"type":"settled"},{"type":"assistant","content":[],"stop":"stop"},{"type":"settled"},{"type":"assistant","content":[{"type":"text","text":"unrelated earlier answer"}],"stop":"stop"},{"type":"settled"}]
+    at waitFor (file:///home/mackc/.no-mistakes/worktrees/2fc2bf092b75/01M2J26HG2PY69F64A3R4F5S2R/[eval1]:97:9)
+    at async file:///home/mackc/.no-mistakes/worktrees/2fc2bf092b75/01M2J26HG2PY69F64A3R4F5S2R/[eval1]:121:1
+
+Node.js v25.3.0

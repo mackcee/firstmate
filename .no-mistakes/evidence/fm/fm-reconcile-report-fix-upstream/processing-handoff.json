@@ -1,0 +1,1524 @@
+{
+  "sdkVersion": "0.85.1",
+  "transport": "In-process synthetic OpenAI-compatible responses; no network or real model evaluation",
+  "checkpoints": [
+    {
+      "stage": "older outcome ignored twice; no action or acknowledgement",
+      "processedThrough": 0,
+      "action": null,
+      "markerCalls": 0,
+      "ordinaryPrompts": [
+        "ordinary-input-canary"
+      ]
+    },
+    {
+      "stage": "new outcome handled once with older outcome retained; no new captain prompt",
+      "processedThrough": 2,
+      "action": "handled\n",
+      "markerCalls": 1,
+      "ordinaryPrompts": [
+        "ordinary-input-canary"
+      ]
+    },
+    {
+      "stage": "passive recovery budget exhausted without an automatic loop",
+      "processedThrough": 2,
+      "action": "handled\n",
+      "markerCalls": 1,
+      "ordinaryPrompts": [
+        "ordinary-input-canary"
+      ]
+    },
+    {
+      "stage": "ordinary prompt delivered passive recovery and explicit acknowledgement",
+      "processedThrough": 3,
+      "action": "handled\n",
+      "markerCalls": 1,
+      "ordinaryPrompts": [
+        "ordinary-input-canary",
+        "ordinary passive recovery input"
+      ]
+    }
+  ],
+  "providerRequests": [
+    {
+      "actor": "main",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary-input-canary"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "branch",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[captain] ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] ordinary input received"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "main",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "ordinary input received"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "branch",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[captain] ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] ordinary input received"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_report_1_1",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_report",
+                "arguments": "{\"task\":\"probe\",\"verdict\":\"captain\",\"summary\":\"older action\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "recorded seq 1 and delivered [captain] into main",
+          "tool_call_id": "call_fm_branch_report_1_1"
+        }
+      ]
+    },
+    {
+      "actor": "main",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "ordinary input received"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "branch",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[captain] ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] ordinary input received"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_report_1_1",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_report",
+                "arguments": "{\"task\":\"probe\",\"verdict\":\"captain\",\"summary\":\"older action\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "recorded seq 1 and delivered [captain] into main",
+          "tool_call_id": "call_fm_branch_report_1_1"
+        },
+        {
+          "role": "assistant",
+          "content": "reported"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] unrelated earlier answer"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "main",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "ordinary input received"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "unrelated earlier answer"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=2 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action\n[seq 2] probe: new marker action"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "branch",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[captain] ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] ordinary input received"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_report_1_1",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_report",
+                "arguments": "{\"task\":\"probe\",\"verdict\":\"captain\",\"summary\":\"older action\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "recorded seq 1 and delivered [captain] into main",
+          "tool_call_id": "call_fm_branch_report_1_1"
+        },
+        {
+          "role": "assistant",
+          "content": "reported"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] unrelated earlier answer"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_report_3_3",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_report",
+                "arguments": "{\"task\":\"probe\",\"verdict\":\"captain\",\"summary\":\"new marker action\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "recorded seq 2 and delivered [captain] into main",
+          "tool_call_id": "call_fm_branch_report_3_3"
+        }
+      ]
+    },
+    {
+      "actor": "main",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "ordinary input received"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "unrelated earlier answer"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=2 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action\n[seq 2] probe: new marker action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_private_marker_4_3",
+              "type": "function",
+              "function": {
+                "name": "private_marker",
+                "arguments": "{}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "marker recorded",
+          "tool_call_id": "call_private_marker_4_3"
+        }
+      ]
+    },
+    {
+      "actor": "main",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "ordinary input received"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "unrelated earlier answer"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=2 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action\n[seq 2] probe: new marker action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_private_marker_4_3",
+              "type": "function",
+              "function": {
+                "name": "private_marker",
+                "arguments": "{}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "marker recorded",
+          "tool_call_id": "call_private_marker_4_3"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_processed_5_4",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_processed",
+                "arguments": "{\"through\":2}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "processed through seq 2; no captain outcome remains unprocessed",
+          "tool_call_id": "call_fm_branch_processed_5_4"
+        }
+      ]
+    },
+    {
+      "actor": "branch",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[captain] ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] ordinary input received"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_report_1_1",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_report",
+                "arguments": "{\"task\":\"probe\",\"verdict\":\"captain\",\"summary\":\"older action\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "recorded seq 1 and delivered [captain] into main",
+          "tool_call_id": "call_fm_branch_report_1_1"
+        },
+        {
+          "role": "assistant",
+          "content": "reported"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] unrelated earlier answer"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_report_3_3",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_report",
+                "arguments": "{\"task\":\"probe\",\"verdict\":\"captain\",\"summary\":\"new marker action\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "recorded seq 2 and delivered [captain] into main",
+          "tool_call_id": "call_fm_branch_report_3_3"
+        },
+        {
+          "role": "assistant",
+          "content": "reported"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] handled"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "main",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "ordinary input received"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "unrelated earlier answer"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=2 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action\n[seq 2] probe: new marker action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_private_marker_4_3",
+              "type": "function",
+              "function": {
+                "name": "private_marker",
+                "arguments": "{}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "marker recorded",
+          "tool_call_id": "call_private_marker_4_3"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_processed_5_4",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_processed",
+                "arguments": "{\"through\":2}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "processed through seq 2; no captain outcome remains unprocessed",
+          "tool_call_id": "call_fm_branch_processed_5_4"
+        },
+        {
+          "role": "assistant",
+          "content": "handled"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=3 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 3] probe: passive recovery canary"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "branch",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[captain] ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] ordinary input received"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_report_1_1",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_report",
+                "arguments": "{\"task\":\"probe\",\"verdict\":\"captain\",\"summary\":\"older action\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "recorded seq 1 and delivered [captain] into main",
+          "tool_call_id": "call_fm_branch_report_1_1"
+        },
+        {
+          "role": "assistant",
+          "content": "reported"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] unrelated earlier answer"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_report_3_3",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_report",
+                "arguments": "{\"task\":\"probe\",\"verdict\":\"captain\",\"summary\":\"new marker action\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "recorded seq 2 and delivered [captain] into main",
+          "tool_call_id": "call_fm_branch_report_3_3"
+        },
+        {
+          "role": "assistant",
+          "content": "reported"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[main] handled"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "FIRSTMATE SUPERVISION WAKE: signal: probe.status\n\nHandle this per your operating procedure and finish with fm_branch_report."
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_report_6_5",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_report",
+                "arguments": "{\"task\":\"probe\",\"verdict\":\"captain\",\"summary\":\"passive recovery canary\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "recorded seq 3 and delivered [captain] into main",
+          "tool_call_id": "call_fm_branch_report_6_5"
+        }
+      ]
+    },
+    {
+      "actor": "main",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "ordinary input received"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "unrelated earlier answer"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=2 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action\n[seq 2] probe: new marker action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_private_marker_4_3",
+              "type": "function",
+              "function": {
+                "name": "private_marker",
+                "arguments": "{}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "marker recorded",
+          "tool_call_id": "call_private_marker_4_3"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_processed_5_4",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_processed",
+                "arguments": "{\"through\":2}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "processed through seq 2; no captain outcome remains unprocessed",
+          "tool_call_id": "call_fm_branch_processed_5_4"
+        },
+        {
+          "role": "assistant",
+          "content": "handled"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=3 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 3] probe: passive recovery canary"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=3 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 3] probe: passive recovery canary"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "main",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "ordinary input received"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "unrelated earlier answer"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=2 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action\n[seq 2] probe: new marker action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_private_marker_4_3",
+              "type": "function",
+              "function": {
+                "name": "private_marker",
+                "arguments": "{}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "marker recorded",
+          "tool_call_id": "call_private_marker_4_3"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_processed_5_4",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_processed",
+                "arguments": "{\"through\":2}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "processed through seq 2; no captain outcome remains unprocessed",
+          "tool_call_id": "call_fm_branch_processed_5_4"
+        },
+        {
+          "role": "assistant",
+          "content": "handled"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=3 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 3] probe: passive recovery canary"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=3 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 3] probe: passive recovery canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "unrelated answer"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary passive recovery input"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=3 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 3] probe: passive recovery canary"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "actor": "main",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary-input-canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "ordinary input received"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=1 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "unrelated earlier answer"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=2 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 1] probe: older action\n[seq 2] probe: new marker action"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_private_marker_4_3",
+              "type": "function",
+              "function": {
+                "name": "private_marker",
+                "arguments": "{}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "marker recorded",
+          "tool_call_id": "call_private_marker_4_3"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_processed_5_4",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_processed",
+                "arguments": "{\"through\":2}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "processed through seq 2; no captain outcome remains unprocessed",
+          "tool_call_id": "call_fm_branch_processed_5_4"
+        },
+        {
+          "role": "assistant",
+          "content": "handled"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=3 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 3] probe: passive recovery canary"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=3 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 3] probe: passive recovery canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": "unrelated answer"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "ordinary passive recovery input"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "⁣FIRSTMATE_OP: v1 branch-outcome: This is a supervision processing request delivered automatically by the supervision branch. It was not typed by the captain. The outcomes below are already stored durably and already shown to the captain as anchor entries in this transcript; each fleet event is already handled, so do not re-drain, re-run, or acknowledge the wake. Process each outcome now as firstmate: give the captain a visible response where one is due, answer or escalate a decision, act on a blocker or failure, or record that no further action is needed. When every outcome below is processed, call fm_branch_processed with through=3 exactly once. Until that call the outcomes stay open and are presented again; an answer that does not make that call never counts as processing.\n\n[seq 3] probe: passive recovery canary"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_fm_branch_processed_9_6",
+              "type": "function",
+              "function": {
+                "name": "fm_branch_processed",
+                "arguments": "{\"through\":3}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "processed through seq 3; no captain outcome remains unprocessed",
+          "tool_call_id": "call_fm_branch_processed_9_6"
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "type": "prompt",
+      "text": "ordinary-input-canary"
+    },
+    {
+      "type": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "ordinary input received"
+        }
+      ],
+      "stop": "stop"
+    },
+    {
+      "type": "settled"
+    },
+    {
+      "type": "assistant",
+      "content": [],
+      "stop": "stop"
+    },
+    {
+      "type": "settled"
+    },
+    {
+      "type": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "unrelated earlier answer"
+        }
+      ],
+      "stop": "stop"
+    },
+    {
+      "type": "settled"
+    },
+    {
+      "type": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "call_private_marker_4_3",
+          "name": "private_marker",
+          "arguments": {}
+        }
+      ],
+      "stop": "toolUse"
+    },
+    {
+      "type": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "call_fm_branch_processed_5_4",
+          "name": "fm_branch_processed",
+          "arguments": {
+            "through": 2
+          }
+        }
+      ],
+      "stop": "toolUse"
+    },
+    {
+      "type": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "handled"
+        }
+      ],
+      "stop": "stop"
+    },
+    {
+      "type": "settled"
+    },
+    {
+      "type": "assistant",
+      "content": [],
+      "stop": "stop"
+    },
+    {
+      "type": "settled"
+    },
+    {
+      "type": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "unrelated answer"
+        }
+      ],
+      "stop": "stop"
+    },
+    {
+      "type": "settled"
+    },
+    {
+      "type": "prompt",
+      "text": "ordinary passive recovery input"
+    },
+    {
+      "type": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "call_fm_branch_processed_9_6",
+          "name": "fm_branch_processed",
+          "arguments": {
+            "through": 3
+          }
+        }
+      ],
+      "stop": "toolUse"
+    },
+    {
+      "type": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "handled"
+        }
+      ],
+      "stop": "stop"
+    },
+    {
+      "type": "settled"
+    }
+  ],
+  "persistedOutcomes": [
+    {
+      "seq": 1,
+      "epoch": 1789460492,
+      "task": "probe",
+      "wake": "",
+      "verdict": "captain",
+      "summary": "older action",
+      "silent": false,
+      "statusEndpoint": 24,
+      "statusIdent": "strong:33:21363:2026-09-15 08:21:31.827162338 +0000"
+    },
+    {
+      "seq": 2,
+      "epoch": 1789460492,
+      "task": "probe",
+      "wake": "",
+      "verdict": "captain",
+      "summary": "new marker action",
+      "silent": false,
+      "statusEndpoint": 24,
+      "statusIdent": "strong:33:21363:2026-09-15 08:21:31.827162338 +0000"
+    },
+    {
+      "seq": 3,
+      "epoch": 1789460493,
+      "task": "probe",
+      "wake": "",
+      "verdict": "captain",
+      "summary": "passive recovery canary",
+      "silent": false,
+      "statusEndpoint": 24,
+      "statusIdent": "strong:33:21363:2026-09-15 08:21:31.827162338 +0000"
+    }
+  ],
+  "visibleOutcomes": [
+    {
+      "type": "custom",
+      "customType": "fm-branch-visible-outcome",
+      "data": {
+        "version": 1,
+        "seq": 1,
+        "task": "probe",
+        "verdict": "captain",
+        "summary": "older action",
+        "silent": false
+      },
+      "id": "c1dd111d",
+      "parentId": "3a14572b",
+      "timestamp": "2026-09-15T08:21:32.177Z"
+    },
+    {
+      "type": "custom",
+      "customType": "fm-branch-visible-outcome",
+      "data": {
+        "version": 1,
+        "seq": 2,
+        "task": "probe",
+        "verdict": "captain",
+        "summary": "new marker action",
+        "silent": false
+      },
+      "id": "d21ee231",
+      "parentId": "ba3529a8",
+      "timestamp": "2026-09-15T08:21:32.697Z"
+    },
+    {
+      "type": "custom",
+      "customType": "fm-branch-visible-outcome",
+      "data": {
+        "version": 1,
+        "seq": 3,
+        "task": "probe",
+        "verdict": "captain",
+        "summary": "passive recovery canary",
+        "silent": false
+      },
+      "id": "a53e7e97",
+      "parentId": "23402470",
+      "timestamp": "2026-09-15T08:21:33.096Z"
+    }
+  ]
+}
